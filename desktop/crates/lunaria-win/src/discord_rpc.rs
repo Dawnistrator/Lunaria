@@ -22,6 +22,9 @@ const RETRY_INTERVAL: Duration = Duration::from_secs(5);
 /// Built-in public Lunaria Application ID registered on Discord Developer Portal.
 pub const DEFAULT_DISCORD_CLIENT_ID: &str = "1575841247564791828";
 
+const DISCORD_DOWNLOAD_BUTTON_LABEL: &str = "Download";
+const DISCORD_DOWNLOAD_BUTTON_URL: &str = "https://dawnverse.web.id";
+
 /// Playback telemetry snapshot forwarded to Discord Rich Presence.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct DiscordActivitySnapshot {
@@ -253,7 +256,13 @@ pub fn build_set_activity_payload(
                     "large_text": large_text,
                     "small_image": "play",
                     "small_text": small_text,
-                }
+                },
+                "buttons": [
+                    {
+                        "label": DISCORD_DOWNLOAD_BUTTON_LABEL,
+                        "url": DISCORD_DOWNLOAD_BUTTON_URL,
+                    }
+                ],
             }
         },
         "nonce": nonce,

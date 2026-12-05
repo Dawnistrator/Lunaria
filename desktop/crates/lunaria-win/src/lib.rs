@@ -243,6 +243,15 @@ mod tests {
             payload["args"]["activity"]["timestamps"]["end"],
             1_700_000_300
         );
+        assert_eq!(
+            payload["args"]["activity"]["buttons"],
+            serde_json::json!([
+                {
+                    "label": "Download",
+                    "url": "https://dawnverse.web.id",
+                }
+            ])
+        );
 
         let paused_snap = DiscordActivitySnapshot {
             is_playing: false,
