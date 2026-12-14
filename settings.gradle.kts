@@ -29,6 +29,8 @@ dependencyResolutionManagement {
 rootProject.name = "Lunaria"
 
 include(":app")
+include(":app-legacy")
+include(":app-modern")
 
 include(":core:designsystem")
 include(":core:model")

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lunaria Classic</string>
+    <string name="tab_songs">Songs</string>
+    <string name="tab_folders">Folders</string>
+    <string name="search_hint">Search songs, artists, albums, folders</string>
+    <string name="play_folder">Play folder</string>
+    <string name="now_playing_title">Now Playing</string>
+    <string name="zero_time">0:00</string>
+    <string name="scanning_progress">Scanning library (%1$d / %2$d)</string>
+    <string name="scanning_starting">Scanning local audio files…</string>
+
+    <string name="permission_title">Storage access needed</string>
+    <string name="permission_body">Lunaria Classic reads local FLAC, WAV, ALAC, and MP3 files directly from your device. Zero internet permissions.</string>
+    <string name="permission_grant_cta">Grant Storage Access</string>
+    <string name="permission_settings_title">Permission blocked</string>
+    <string name="permission_settings_body">Storage permission was denied. Enable storage access in Android App Settings so Lunaria Classic can scan your music.</string>
+    <string name="permission_settings_cta">Open App Settings</string>
+
+    <string name="empty_library_title">No local tracks found</string>
+    <string name="empty_library_body">Add audio files to your device storage or SD card, then tap Rescan.</string>
+    <string name="empty_search_title">No matching tracks or folders</string>
+    <string name="empty_search_body">Try another keyword or clear your search filter.</string>
+    <string name="rescan_cta">Rescan Library</string>
+    <string name="clear_search_cta">Clear Search</string>
+
+    <string name="eq_dialog_title">Audio DSP &amp; ReplayGain</string>
+    <string name="eq_preset_label">Equalizer Preset</string>
+    <string name="eq_off">Bypass EQ (Flat)</string>
+    <string name="replaygain_label">ReplayGain Normalization</string>
+    <string name="replaygain_off">Off</string>
+    <string name="replaygain_track">Track Gain</string>
+    <string name="replaygain_album">Album Gain</string>
+    <string name="close_label">Close</string>
+
+    <string name="cd_back">Back</string>
+    <string name="cd_search">Search</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_rescan">Rescan library</string>
+    <string name="cd_equalizer">Equalizer and ReplayGain</string>
+    <string name="cd_artwork">Album artwork</string>
+    <string name="cd_folder_icon">Folder</string>
+    <string name="cd_previous">Previous track</string>
+    <string name="cd_play_pause">Play or pause</string>
+    <string name="cd_next">Next track</string>
+    <string name="cd_collapse">Minimize now playing</string>
+    <string name="cd_shuffle">Toggle shuffle</string>
+    <string name="cd_repeat">Cycle repeat mode</string>
+    <string name="cd_dismiss_error">Dismiss error</string>
+</resources>

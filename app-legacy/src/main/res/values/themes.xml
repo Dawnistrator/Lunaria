@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.LunariaClassic" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/lunaria_bg</item>
+        <item name="android:colorBackground">@color/lunaria_bg</item>
+        <item name="android:statusBarColor">@color/lunaria_bg</item>
+        <item name="android:navigationBarColor">@color/lunaria_bg</item>
+        <item name="android:colorPrimary">@color/lunaria_accent_fill</item>
+        <item name="android:colorPrimaryDark">@color/lunaria_bg</item>
+        <item name="android:colorAccent">@color/lunaria_accent</item>
+        <item name="android:textColorPrimary">@color/lunaria_text_primary</item>
+        <item name="android:textColorSecondary">@color/lunaria_text_secondary</item>
+        <item name="android:alertDialogTheme">@style/Theme.LunariaClassic.Dialog</item>
+    </style>
+
+    <style name="Theme.LunariaClassic.Dialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@color/lunaria_surface</item>
+        <item name="android:colorBackground">@color/lunaria_surface</item>
+        <item name="android:colorAccent">@color/lunaria_accent</item>
+        <item name="android:textColorPrimary">@color/lunaria_text_primary</item>
+        <item name="android:textColorSecondary">@color/lunaria_text_secondary</item>
+    </style>
+</resources>

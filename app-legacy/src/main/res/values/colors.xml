@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lunaria_bg">#FF0D101B</color>
+    <color name="lunaria_surface">#FF141827</color>
+    <color name="lunaria_surface_raised">#FF1C2236</color>
+    <color name="lunaria_text_primary">#FFF4F6FC</color>
+    <color name="lunaria_text_secondary">#FFB8C0D9</color>
+    <color name="lunaria_text_muted">#FF96A0BF</color>
+    <color name="lunaria_accent">#FF9AB0FF</color>
+    <color name="lunaria_accent_fill">#FF32428A</color>
+    <color name="lunaria_on_accent">#FFF4F6FC</color>
+    <color name="lunaria_hairline">#1FF4F6FC</color>
+    <color name="lunaria_error_bg">#FF2C1620</color>
+    <color name="lunaria_error_text">#FFFFB4C2</color>
+    <color name="lunaria_icon_background">#FFF2F5FC</color>
+    <color name="lunaria_icon_foreground">#FF161E42</color>
+</resources>
