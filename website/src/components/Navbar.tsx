@@ -15,16 +15,13 @@ function supportsNativePopover(): boolean {
   return typeof HTMLElement !== "undefined" && Object.hasOwn(HTMLElement.prototype, "popover");
 }
 
-export function Navbar({ isSubPage = false, latestTag = "v1.0.0" }: NavbarProps) {
+export function Navbar({ isSubPage = false, latestTag = "v1.1.0" }: NavbarProps) {
   const { theme, toggleTheme, locale, setLocale, copy } = useAppPreferences();
   const [menuOpen, setMenuOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
-  const mobileCtaLabel =
-    latestTag === "v1.0.0"
-      ? copy.hero.primaryCta
-      : copy.hero.primaryCta.replace("v1.0.0", latestTag);
+  const mobileCtaLabel = copy.hero.primaryCta.replace(/v\d+\.\d+\.\d+/, latestTag);
 
   const navItems = isSubPage
     ? [{ href: "/", label: copy.privacyPage.backHome }]

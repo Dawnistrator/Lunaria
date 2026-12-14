@@ -17,12 +17,9 @@ interface FooterProps {
   hideFinalCta?: boolean;
 }
 
-export function Footer({ latestTag = "v1.0.0", hideFinalCta = false }: FooterProps) {
+export function Footer({ latestTag = "v1.1.0", hideFinalCta = false }: FooterProps) {
   const { copy } = useAppPreferences();
-  const ctaLabel =
-    latestTag === "v1.0.0"
-      ? copy.footer.ctaButton
-      : copy.footer.ctaButton.replace("v1.0.0", latestTag);
+  const ctaLabel = copy.footer.ctaButton.replace(/v\d+\.\d+\.\d+/, latestTag);
 
   return (
     <footer

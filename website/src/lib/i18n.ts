@@ -59,7 +59,7 @@ const en = {
     headline: "Your local music,\nplayed bit for bit.",
     subheadline:
       "An offline Android player for FLAC, WAV, ALAC, and MP3 libraries with a 32-bit float DSP chain, USB DAC bit-perfect output, and zero network permissions.",
-    primaryCta: "Download Lunaria v1.0.0",
+    primaryCta: "Download Lunaria v1.1.0",
     secondaryCta: "View source on GitHub",
     proofLine: "Android 6.0+ (3 editions) · Windows 10/11 · 0 network access · GPL-3.0 open source",
     heroImageAlt: "Lunaria Now Playing screen playing Paradise by Coldplay with album cover colors and seekbar",
@@ -218,7 +218,7 @@ const en = {
     heading: "Zero network permissions in debug and release builds.",
     body: "All three Android editions of Lunaria (Standard, Eclipse, and Classic) declare neither INTERNET nor ACCESS_NETWORK_STATE in AndroidManifest.xml, and Lunaria for Windows compiles with zero HTTP dependencies. There are no analytics SDKs, no crash reporters, no account prompts, and no telemetry endpoints anywhere in the codebase.",
     verifyLabel: "Verify any release APK yourself with Android Build Tools:",
-    verifyCommand: "aapt2 dump permissions Lunaria-v1.0.0-arm64-v8a.apk",
+    verifyCommand: "aapt2 dump permissions Lunaria-v1.1.0-arm64-v8a.apk",
     copyCmd: "Copy command",
     copiedCmd: "Command copied",
     copyFailed: "Clipboard blocked, copy manually",
@@ -237,7 +237,7 @@ const en = {
     checkLatest: "Check latest release",
     checkingLatest: "Checking GitHub...",
     sourceLive: "Synced with GitHub Releases",
-    sourceFallback: "Showing bundled v1.0.0 release record",
+    sourceFallback: "Showing bundled v1.1.0 release record",
     retryHint: "Could not reach GitHub API right now. Cached release assets remain ready below.",
     editionsLabel: "Step 1: Choose Android edition",
     sideBySideNote: "All three editions share the same offline 32-bit float engine and have distinct package IDs, so you can install them side by side without conflict.",
@@ -348,7 +348,7 @@ const en = {
   },
   footer: {
     ctaHeading: "Ready to keep your music collection offline?",
-    ctaButton: "Download Lunaria v1.0.0",
+    ctaButton: "Download Lunaria v1.1.0",
     note: "Built for Android (Kotlin, Jetpack Compose, Media3) and Windows (Rust, Slint, WASAPI). Released under GPL-3.0.",
     links: {
       github: "GitHub Repository",
@@ -362,7 +362,7 @@ const en = {
     backHome: "Back to Lunaria home",
     title: "Privacy Policy",
     subtitle: "Offline by architecture, verified on every compiled build.",
-    updated: "Effective with Android v1.0.0 & Desktop v0.1.0",
+    updated: "Effective with Android v1.1.0 & Windows v1.0.0",
     sections: [
       {
         heading: "1. Zero Network Access",
@@ -416,7 +416,7 @@ const id: Copy = {
     headline: "Musik lokal Anda,\ndiputar apa adanya.",
     subheadline:
       "Pemutar musik Android offline untuk koleksi FLAC, WAV, ALAC, dan MP3 dengan mesin DSP 32-bit float, output USB DAC bit-perfect, serta nol izin internet.",
-    primaryCta: "Unduh Lunaria v1.0.0",
+    primaryCta: "Unduh Lunaria v1.1.0",
     secondaryCta: "Lihat kode di GitHub",
     proofLine: "Android 6.0+ (3 edisi) · Windows 10/11 · 0 akses jaringan · Lisensi GPL-3.0",
     heroImageAlt: "Tampilan layar Now Playing Lunaria memutar lagu Paradise dari Coldplay dengan warna dinamis sampul album",
@@ -575,7 +575,7 @@ const id: Copy = {
     heading: "Nol izin jaringan pada build debug maupun release.",
     body: "Ketiga edisi Lunaria Android (Standard, Eclipse, dan Classic) tidak mendeklarasikan izin INTERNET dan menghapus ACCESS_NETWORK_STATE secara eksplisit di AndroidManifest.xml, sementara Lunaria untuk Windows dikompilasi tanpa pustaka HTTP apa pun. Tidak ada SDK analitik, pelapor crash, akun login, atau koneksi keluar di seluruh kode aplikasi.",
     verifyLabel: "Verifikasi APK rilis mana pun memakai Android Build Tools:",
-    verifyCommand: "aapt2 dump permissions Lunaria-v1.0.0-arm64-v8a.apk",
+    verifyCommand: "aapt2 dump permissions Lunaria-v1.1.0-arm64-v8a.apk",
     copyCmd: "Salin perintah",
     copiedCmd: "Perintah disalin",
     copyFailed: "Clipboard diblokir, salin manual",
@@ -594,7 +594,7 @@ const id: Copy = {
     checkLatest: "Periksa rilis terbaru",
     checkingLatest: "Memeriksa GitHub...",
     sourceLive: "Tersinkronisasi dengan GitHub Releases",
-    sourceFallback: "Menampilkan arsip data rilis v1.0.0",
+    sourceFallback: "Menampilkan arsip data rilis v1.1.0",
     retryHint: "API GitHub belum bisa dijangkau saat ini. Asset rilis tersimpan tetap siap diunduh di bawah.",
     editionsLabel: "Langkah 1: Pilih edisi Android",
     sideBySideNote: "Ketiga edisi memakai mesin audio 32-bit float offline yang sama dengan package ID berbeda, sehingga dapat dipasang berdampingan di satu ponsel tanpa bentrok.",
@@ -705,7 +705,7 @@ const id: Copy = {
   },
   footer: {
     ctaHeading: "Siap menjaga koleksi musik Anda tetap offline?",
-    ctaButton: "Unduh Lunaria v1.0.0",
+    ctaButton: "Unduh Lunaria v1.1.0",
     note: "Dibangun untuk Android (Kotlin, Jetpack Compose, Media3) dan Windows (Rust, Slint, WASAPI). Dirilis di bawah lisensi GPL-3.0.",
     links: {
       github: "Repositori GitHub",
@@ -719,7 +719,7 @@ const id: Copy = {
     backHome: "Kembali ke beranda Lunaria",
     title: "Kebijakan Privasi",
     subtitle: "Offline sejak arsitektur dasar, dapat diverifikasi pada setiap rilis.",
-    updated: "Berlaku untuk Android v1.0.0 & Desktop v0.1.0",
+    updated: "Berlaku untuk Android v1.1.0 & Windows v1.0.0",
     sections: [
       {
         heading: "1. Nol Akses Jaringan",

@@ -72,86 +72,132 @@ const FALLBACK_STANDARD_ASSETS: ApkAsset[] = [
     edition: "standard",
     abi: "arm64-v8a",
     label: "arm64-v8a",
-    description: {
-      en: "Modern 64-bit ARM phones (Android 8.0+, smallest download)",
-      id: "Ponsel ARM 64-bit modern (Android 8.0+, ukuran paling ringkas)",
-    },
-    fileName: "Lunaria-v1.0.0-arm64-v8a.apk",
-    sizeBytes: 17965199,
-    sizeFormatted: formatBytes(17965199),
-    sha256: "ab0702ada14dd594afa9ed6c96f6f43da476b9f53a851be381433bc3ab45368c",
-    downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/v1.0.0/Lunaria-v1.0.0-arm64-v8a.apk",
+    description: getAbiDescription("standard", "arm64-v8a"),
+    fileName: "Lunaria-v1.1.0-arm64-v8a.apk",
+    sizeBytes: 17916519,
+    sizeFormatted: formatBytes(17916519),
+    sha256: "20f3248a12231cc7c812c362742e246e2542d5e8d72dbd3ad079e34e156d361d",
+    downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/v1.1.0/Lunaria-v1.1.0-arm64-v8a.apk",
     recommended: true,
   },
   {
     edition: "standard",
     abi: "universal",
     label: "universal",
-    description: {
-      en: "Works on any Android 8.0+ CPU architecture if you are unsure",
-      id: "Kompatibel dengan semua arsitektur CPU Android 8.0+ jika belum yakin",
-    },
-    fileName: "Lunaria-v1.0.0-universal.apk",
-    sizeBytes: 62128702,
-    sizeFormatted: formatBytes(62128702),
-    sha256: "7cf30300f115ee04868ee3d0cf39d6ed730b6ed53b362653e0885ae29939a207",
-    downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/v1.0.0/Lunaria-v1.0.0-universal.apk",
+    description: getAbiDescription("standard", "universal"),
+    fileName: "Lunaria-v1.1.0-universal.apk",
+    sizeBytes: 62080022,
+    sizeFormatted: formatBytes(62080022),
+    sha256: "ecc25003664c5964bb1f055d5948c4615b22d60fcb70bd3c842b226b86b4d95c",
+    downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/v1.1.0/Lunaria-v1.1.0-universal.apk",
+  },
+];
+
+const FALLBACK_ECLIPSE_ASSETS: ApkAsset[] = [
+  {
+    edition: "eclipse",
+    abi: "arm64-v8a",
+    label: "arm64-v8a",
+    description: getAbiDescription("eclipse", "arm64-v8a"),
+    fileName: "Lunaria-Eclipse-v1.1.0-arm64-v8a.apk",
+    sizeBytes: 16183991,
+    sizeFormatted: formatBytes(16183991),
+    sha256: "54d2ca82a228d7dbc311397b80e0bf468f1ecddbe2b61ef5cb8166399faff752",
+    downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/v1.1.0/Lunaria-Eclipse-v1.1.0-arm64-v8a.apk",
+    recommended: true,
   },
   {
-    edition: "standard",
+    edition: "eclipse",
+    abi: "universal",
+    label: "universal",
+    description: getAbiDescription("eclipse", "universal"),
+    fileName: "Lunaria-Eclipse-v1.1.0-universal.apk",
+    sizeBytes: 60347494,
+    sizeFormatted: formatBytes(60347494),
+    sha256: "84c572b69122af5dfe7c4fd7ff14da089e6d2fb020f35403406b8ffc3960c840",
+    downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/v1.1.0/Lunaria-Eclipse-v1.1.0-universal.apk",
+  },
+];
+
+const FALLBACK_CLASSIC_ASSETS: ApkAsset[] = [
+  {
+    edition: "classic",
     abi: "armeabi-v7a",
     label: "armeabi-v7a",
-    description: {
-      en: "Older 32-bit ARM Android phones and dedicated DAPs",
-      id: "Perangkat ARM 32-bit lama dan pemutar DAP lawas",
-    },
-    fileName: "Lunaria-v1.0.0-armeabi-v7a.apk",
-    sizeBytes: 16718537,
-    sizeFormatted: formatBytes(16718537),
-    sha256: "020837d35adf634065dc47bdbeadae1251bfe074d75969bb5d53a2108f7d0d68",
-    downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/v1.0.0/Lunaria-v1.0.0-armeabi-v7a.apk",
+    description: getAbiDescription("classic", "armeabi-v7a"),
+    fileName: "Lunaria-Classic-v1.1.0-armeabi-v7a.apk",
+    sizeBytes: 13586284,
+    sizeFormatted: formatBytes(13586284),
+    sha256: "438a4f5e01946cdf130265a8bb4c3e140c93719616b24a681fbd53b1deda2d15",
+    downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/v1.1.0/Lunaria-Classic-v1.1.0-armeabi-v7a.apk",
+    recommended: true,
   },
   {
-    edition: "standard",
-    abi: "x86_64",
-    label: "x86_64",
-    description: {
-      en: "64-bit x86 Android emulators and ChromeOS devices",
-      id: "Emulator Android 64-bit dan perangkat ChromeOS x86_64",
-    },
-    fileName: "Lunaria-v1.0.0-x86_64.apk",
-    sizeBytes: 22116940,
-    sizeFormatted: formatBytes(22116940),
-    sha256: "0f8fd743d3a8a6f79da7d3006c995617f64aef5de7540dc8348dde5e51da245e",
-    downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/v1.0.0/Lunaria-v1.0.0-x86_64.apk",
+    edition: "classic",
+    abi: "arm64-v8a",
+    label: "arm64-v8a",
+    description: getAbiDescription("classic", "arm64-v8a"),
+    fileName: "Lunaria-Classic-v1.1.0-arm64-v8a.apk",
+    sizeBytes: 14832936,
+    sizeFormatted: formatBytes(14832936),
+    sha256: "2fbfcaf4a0853f9799db38bbc51e6c791af02e248ab429385d47b524b95658b1",
+    downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/v1.1.0/Lunaria-Classic-v1.1.0-arm64-v8a.apk",
   },
   {
-    edition: "standard",
-    abi: "x86",
-    label: "x86",
-    description: {
-      en: "32-bit x86 emulators and legacy Intel Atom tablets",
-      id: "Emulator 32-bit dan tablet Intel Atom lawas",
-    },
-    fileName: "Lunaria-v1.0.0-x86.apk",
-    sizeBytes: 19453633,
-    sizeFormatted: formatBytes(19453633),
-    sha256: "b08ba3a173b611dbc1e1c7fc13eadc3ebc3e45ecaa93bc1832023aec0977c949",
-    downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/v1.0.0/Lunaria-v1.0.0-x86.apk",
+    edition: "classic",
+    abi: "universal",
+    label: "universal",
+    description: getAbiDescription("classic", "universal"),
+    fileName: "Lunaria-Classic-v1.1.0-universal.apk",
+    sizeBytes: 58948996,
+    sizeFormatted: formatBytes(58948996),
+    sha256: "5cf8b90952eb4cbe3b70e8cd20d51fd23087e5b113443e0574d5993bb20af460",
+    downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/v1.1.0/Lunaria-Classic-v1.1.0-universal.apk",
   },
 ];
 
 export const FALLBACK_RELEASE: ReleaseInfo = {
-  tagName: "v1.0.0",
-  name: "Lunaria v1.0.0",
-  publishedAt: "2026-11-26T09:35:38Z",
-  htmlUrl: "https://github.com/Dawnistrator/Lunaria/releases/tag/v1.0.0",
-  assets: FALLBACK_STANDARD_ASSETS,
+  tagName: "v1.1.0",
+  name: "Lunaria v1.1.0",
+  publishedAt: "2026-12-14T18:52:22Z",
+  htmlUrl: "https://github.com/Dawnistrator/Lunaria/releases/tag/v1.1.0",
+  assets: [
+    ...FALLBACK_STANDARD_ASSETS,
+    ...FALLBACK_ECLIPSE_ASSETS,
+    ...FALLBACK_CLASSIC_ASSETS,
+  ],
   editions: {
     standard: FALLBACK_STANDARD_ASSETS,
-    eclipse: [],
-    classic: [],
+    eclipse: FALLBACK_ECLIPSE_ASSETS,
+    classic: FALLBACK_CLASSIC_ASSETS,
   },
+};
+
+export const FALLBACK_WINDOWS_RELEASE: DesktopReleaseInfo = {
+  tagName: "win-v1.0.0",
+  name: "Lunaria Windows win-v1.0.0",
+  publishedAt: "2026-11-28T00:36:50Z",
+  htmlUrl: "https://github.com/Dawnistrator/Lunaria/releases/tag/win-v1.0.0",
+  assets: [
+    {
+      kind: "installer",
+      label: "Windows Installer",
+      fileName: "Lunaria-v1.0.0-windows-x64-setup.exe",
+      sizeBytes: 8020296,
+      sizeFormatted: formatBytes(8020296),
+      sha256: "35ed0d02e773e1d720bdfadf6bf99c0073f193c64ed7342cc4bad7e9e9bb4056",
+      downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/win-v1.0.0/Lunaria-v1.0.0-windows-x64-setup.exe",
+    },
+    {
+      kind: "portable",
+      label: "Portable ZIP",
+      fileName: "Lunaria-v1.0.0-windows-x64-portable.zip",
+      sizeBytes: 11186476,
+      sizeFormatted: formatBytes(11186476),
+      sha256: "61d282dee9575e349932b23fa2b93924d37ea3d847ab6d2647b3ad1fc7840a7b",
+      downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/win-v1.0.0/Lunaria-v1.0.0-windows-x64-portable.zip",
+    },
+  ],
 };
 
 const EDITION_ABI_ORDER: Record<AndroidEditionId, string[]> = {
@@ -330,12 +376,12 @@ export async function fetchLatestRelease(forceFresh = false): Promise<ReleaseRes
     );
 
     if (!response.ok) {
-      return { release: FALLBACK_RELEASE, windowsRelease: null, source: "fallback" };
+      return { release: FALLBACK_RELEASE, windowsRelease: FALLBACK_WINDOWS_RELEASE, source: "fallback" };
     }
 
     const releases = (await response.json()) as GitHubReleaseDto[];
     if (!Array.isArray(releases)) {
-      return { release: FALLBACK_RELEASE, windowsRelease: null, source: "fallback" };
+      return { release: FALLBACK_RELEASE, windowsRelease: FALLBACK_WINDOWS_RELEASE, source: "fallback" };
     }
 
     const androidDto = releases.find(
@@ -396,14 +442,22 @@ export async function fetchLatestRelease(forceFresh = false): Promise<ReleaseRes
       : null;
 
     if (!androidDto) {
-      return { release: FALLBACK_RELEASE, windowsRelease, source: "fallback" };
+      return {
+        release: FALLBACK_RELEASE,
+        windowsRelease: windowsRelease ?? FALLBACK_WINDOWS_RELEASE,
+        source: "fallback",
+      };
     }
 
     const rawApkAssets = (androidDto.assets ?? []).filter(
       (a) => a.name.toLowerCase().endsWith(".apk") && isTrustedGitHubUrl(a.browser_download_url),
     );
     if (rawApkAssets.length === 0) {
-      return { release: FALLBACK_RELEASE, windowsRelease, source: "fallback" };
+      return {
+        release: FALLBACK_RELEASE,
+        windowsRelease: windowsRelease ?? FALLBACK_WINDOWS_RELEASE,
+        source: "fallback",
+      };
     }
 
     const fallbackHashes = Object.fromEntries(
@@ -460,11 +514,15 @@ export async function fetchLatestRelease(forceFresh = false): Promise<ReleaseRes
         assets,
         editions,
       },
-      windowsRelease,
+      windowsRelease: windowsRelease ?? FALLBACK_WINDOWS_RELEASE,
       source: "github",
     };
   } catch {
-    return { release: FALLBACK_RELEASE, windowsRelease: null, source: "fallback" };
+    return {
+      release: FALLBACK_RELEASE,
+      windowsRelease: FALLBACK_WINDOWS_RELEASE,
+      source: "fallback",
+    };
   }
 }
 

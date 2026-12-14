@@ -41,7 +41,7 @@ export default function OpenGraphImage() {
         </div>
 
         <div style={{ display: "flex", fontSize: "22px", color: "#9AB0FF" }}>
-          Android 8.0+ · Windows 10/11 · FLAC · WAV · ALAC · MP3 · GPL-3.0
+          Android 6.0+ (3 editions) · Windows 10/11 · FLAC · WAV · ALAC · MP3 · GPL-3.0
         </div>
       </div>
     ),

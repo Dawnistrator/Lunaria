@@ -9,7 +9,7 @@ interface PrivacyProofProps {
   latestTag?: string;
 }
 
-export function PrivacyProof({ latestTag = "v1.0.0" }: PrivacyProofProps) {
+export function PrivacyProof({ latestTag = "v1.1.0" }: PrivacyProofProps) {
   const { copy } = useAppPreferences();
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
   const copyTimerRef = useRef<number | null>(null);
@@ -22,10 +22,7 @@ export function PrivacyProof({ latestTag = "v1.0.0" }: PrivacyProofProps) {
     };
   }, []);
 
-  const verifyCommand =
-    latestTag === "v1.0.0"
-      ? copy.privacy.verifyCommand
-      : copy.privacy.verifyCommand.replace("v1.0.0", latestTag);
+  const verifyCommand = copy.privacy.verifyCommand.replace(/v\d+\.\d+\.\d+/, latestTag);
 
   const handleCopy = async () => {
     if (copyTimerRef.current !== null) {

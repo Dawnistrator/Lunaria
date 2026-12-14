@@ -354,7 +354,7 @@ export function DownloadCenter({
                 <p className="body-5 text-[var(--text-secondary)]">
                   {copy.download.loadingState}
                 </p>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                   {["arm64", "univ", "arm32"].map((slot) => (
                     <div
                       key={slot}
@@ -456,7 +456,13 @@ export function DownloadCenter({
                 <div
                   role="tablist"
                   aria-label={copy.download.archLabel}
-                  className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
+                  className={
+                    editionAssets.length <= 2
+                      ? "mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+                      : editionAssets.length === 3
+                        ? "mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+                        : "mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
+                  }
                 >
                   {editionAssets.map((asset, idx) => {
                     const selected = selectedAsset?.abi === asset.abi;

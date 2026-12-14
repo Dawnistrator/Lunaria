@@ -12,10 +12,7 @@ interface HeroProps {
 
 export function Hero({ latestTag }: HeroProps) {
   const { copy } = useAppPreferences();
-  const primaryLabel =
-    latestTag === "v1.0.0"
-      ? copy.hero.primaryCta
-      : copy.hero.primaryCta.replace("v1.0.0", latestTag);
+  const primaryLabel = copy.hero.primaryCta.replace(/v\d+\.\d+\.\d+/, latestTag);
 
   return (
     <section className="px-4 pt-8 pb-12 sm:px-6 md:pt-14 md:pb-20 lg:pt-16 lg:pb-24">
