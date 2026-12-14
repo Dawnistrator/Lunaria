@@ -1,5 +1,6 @@
 package com.lunaria.core.mediascanner.metadata
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioFormat
 import android.media.MediaExtractor
@@ -19,7 +20,7 @@ data class InspectedAudioMetadata(
 
 /**
  * Combines fast binary header & ReplayGain inspection (FLAC/WAV/AIFF/DSF, ID3v2 TXXX, Ogg/Opus, MP4)
- * with a bounded MediaExtractor fallback for compressed/ALAC containers across API 26+.
+ * with a bounded MediaExtractor fallback for compressed/ALAC containers across API 23+.
  */
 @Singleton
 class MediaExtractorAudioInspector @Inject constructor(
@@ -118,7 +119,9 @@ class MediaExtractorAudioInspector @Inject constructor(
                     format.containsKey("bits-per-sample")
                 ) {
                     bitDepth = format.getInteger("bits-per-sample").coerceAtLeast(8)
-                } else if (format.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                    format.containsKey(MediaFormat.KEY_PCM_ENCODING)
+                ) {
                     bitDepth = pcmEncodingToBits(format.getInteger(MediaFormat.KEY_PCM_ENCODING))
                 }
                 if (trackMime.contains("alac", ignoreCase = true)) {
@@ -165,10 +168,11 @@ class MediaExtractorAudioInspector @Inject constructor(
             val fromSeekable = runCatching {
                 context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
                     FileInputStream(pfd.fileDescriptor).use { fis ->
+                        val channel = FileChannelSeekableAdapter(fis.channel)
                         when {
-                            isFlac -> ReplayGainTagParser.parseSeekableFlac(fis.channel)
-                            isId3Mp3 -> ReplayGainTagParser.parseSeekableId3v2(fis.channel)
-                            else -> ReplayGainTagParser.parseSeekableMp4(fis.channel)
+                            isFlac -> ReplayGainTagParser.parseSeekableFlac(channel)
+                            isId3Mp3 -> ReplayGainTagParser.parseSeekableId3v2(channel)
+                            else -> ReplayGainTagParser.parseSeekableMp4(channel)
                         }
                     }
                 }
@@ -244,6 +248,7 @@ class MediaExtractorAudioInspector @Inject constructor(
         return 0
     }
 
+    @SuppressLint("InlinedApi")
     private fun pcmEncodingToBits(encoding: Int): Int = when (encoding) {
         AudioFormat.ENCODING_PCM_8BIT -> 8
         AudioFormat.ENCODING_PCM_FLOAT -> 32

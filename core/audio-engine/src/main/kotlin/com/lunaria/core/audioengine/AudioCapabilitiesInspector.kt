@@ -7,13 +7,14 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioMixerAttributes
 import android.os.Build
+import androidx.annotation.RequiresApi
 import com.lunaria.core.model.AudioCapabilitiesSnapshot
 import com.lunaria.core.model.AudioOutputCategory
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Reads device output capabilities for Hi-Res audio. Safe across API 26-36. */
+/** Reads device output capabilities for Hi-Res audio. Safe across API 23-36. */
 @Singleton
 class AudioCapabilitiesInspector @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -22,7 +23,7 @@ class AudioCapabilitiesInspector @Inject constructor(
     fun inspect(): AudioCapabilitiesSnapshot {
         val sdk = Build.VERSION.SDK_INT
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        val directFlag = if (sdk >= Build.VERSION_CODES.TIRAMISU) queryDirectPlayback() else 0
+        val directFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) queryDirectPlayback() else 0
 
         val outputs = audioManager?.let(::getOutputDevicesSafely).orEmpty()
         val primaryDevice = selectPrimaryOutputDevice(outputs)
@@ -32,7 +33,8 @@ class AudioCapabilitiesInspector @Inject constructor(
         } ?: OutputDeviceInfo("System Output", AudioOutputCategory.SPEAKER, isUsbDac = false)
 
         val bitPerfect = audioManager != null && usbDevice != null &&
-            sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && queryBitPerfect(audioManager, usbDevice)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            queryBitPerfect(audioManager, usbDevice)
 
         return evaluateCapabilities(
             apiLevel = sdk,
@@ -70,8 +72,10 @@ class AudioCapabilitiesInspector @Inject constructor(
 
     internal fun isUsbDevice(device: AudioDeviceInfo): Boolean =
         device.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
-            device.type == AudioDeviceInfo.TYPE_USB_HEADSET
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                device.type == AudioDeviceInfo.TYPE_USB_HEADSET)
 
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun queryDirectPlayback(): Int {
         val attributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -95,6 +99,7 @@ class AudioCapabilitiesInspector @Inject constructor(
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun queryBitPerfect(audioManager: AudioManager, device: AudioDeviceInfo): Boolean = try {
         audioManager.getSupportedMixerAttributes(device).any {
             it.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT

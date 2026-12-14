@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.lunaria.core.model.AudioOutputMode
 import com.lunaria.core.model.DefaultExcludedFolders
+import com.lunaria.core.model.DeviceEqProfile
 import com.lunaria.core.model.EqualizerSettings
 import com.lunaria.core.model.FolderFilterConfig
 import com.lunaria.core.model.FolderFilterMode
@@ -100,6 +101,41 @@ class LunariaPreferencesDataSource @Inject constructor(
         dataStore.edit { prefs ->
             val current = readEqualizerFromPrefs(prefs)
             writeEqualizerToPrefs(prefs, transform(current))
+        }
+    }
+
+    suspend fun saveDeviceEqProfile(deviceLabel: String, settings: EqualizerSettings) {
+        val cleanName = deviceLabel.trim().replace('\t', ' ').replace('\n', ' ')
+        val key = DeviceEqProfile.normalizeDeviceKey(cleanName)
+        if (key.isEmpty()) return
+        val profile = DeviceEqProfile(
+            deviceKey = key,
+            displayName = cleanName,
+            enabled = settings.enabled,
+            presetName = settings.activePresetName.trim().ifEmpty { "Custom" },
+            bandGainsDb = settings.normalizedBandGains(),
+            preampDb = settings.preampDb.coerceIn(
+                EqualizerSettings.MIN_GAIN_DB,
+                EqualizerSettings.MAX_GAIN_DB,
+            ),
+            replayGainMode = settings.replayGainMode,
+        )
+        dataStore.edit { prefs ->
+            val current = (prefs[Keys.DeviceEqProfiles] ?: emptySet())
+                .filterNot { entry -> decodeDeviceEqProfile(entry)?.deviceKey == key }
+                .toSet()
+            prefs[Keys.DeviceEqProfiles] = current + encodeDeviceEqProfile(profile)
+        }
+    }
+
+    suspend fun removeDeviceEqProfile(deviceKey: String) {
+        val normalized = DeviceEqProfile.normalizeDeviceKey(deviceKey)
+        if (normalized.isEmpty()) return
+        dataStore.edit { prefs ->
+            val current = prefs[Keys.DeviceEqProfiles] ?: emptySet()
+            prefs[Keys.DeviceEqProfiles] = current
+                .filterNot { entry -> decodeDeviceEqProfile(entry)?.deviceKey == normalized }
+                .toSet()
         }
     }
 
@@ -225,6 +261,7 @@ class LunariaPreferencesDataSource @Inject constructor(
         val EqChannelBalance = floatPreferencesKey("eq_channel_balance")
         val EqMonoAudio = booleanPreferencesKey("eq_mono_audio")
         val EqCrossfadeSec = intPreferencesKey("eq_crossfade_sec")
+        val DeviceEqProfiles = stringSetPreferencesKey("device_eq_profiles_v1")
 
         val QueueTrackIdsCsv = stringPreferencesKey("queue_track_ids_csv")
         val QueueCurrentIndex = intPreferencesKey("queue_current_index")
@@ -253,6 +290,9 @@ class LunariaPreferencesDataSource @Inject constructor(
                 excludedFolders = excluded,
             ),
             equalizer = readEqualizerFromPrefs(this),
+            deviceEqProfiles = (this[Keys.DeviceEqProfiles] ?: emptySet())
+                .mapNotNull(::decodeDeviceEqProfile)
+                .associateBy { it.deviceKey },
         )
     }
 
@@ -277,4 +317,58 @@ class LunariaPreferencesDataSource @Inject constructor(
 
     private inline fun <reified E : Enum<E>> enumOrDefault(name: String?, default: E): E =
         enumValues<E>().firstOrNull { it.name == name } ?: default
+
+    companion object {
+        internal fun encodeDeviceEqProfile(profile: DeviceEqProfile): String {
+            val cleanName = profile.displayName.trim().replace(Regex("[\\t\\r\\n]+"), " ")
+            val cleanKey = DeviceEqProfile.normalizeDeviceKey(profile.deviceKey.ifBlank { cleanName })
+            val cleanPreset = profile.presetName.trim().replace(Regex("[\\t\\r\\n]+"), " ").ifEmpty { "Custom" }
+            val clampedPreamp = profile.preampDb.coerceIn(
+                EqualizerSettings.MIN_GAIN_DB,
+                EqualizerSettings.MAX_GAIN_DB,
+            )
+            val bands = profile.normalizedBandGains().joinToString(",") { it.toString() }
+            return listOf(
+                cleanKey,
+                cleanName,
+                profile.enabled.toString(),
+                cleanPreset,
+                clampedPreamp.toString(),
+                profile.replayGainMode.name,
+                bands,
+            ).joinToString("\t")
+        }
+
+        internal fun decodeDeviceEqProfile(encoded: String): DeviceEqProfile? {
+            if (encoded.isBlank()) return null
+            val parts = encoded.split('\t')
+            if (parts.size < 7) return null
+            val key = DeviceEqProfile.normalizeDeviceKey(parts[0])
+            val displayName = parts[1].trim()
+            if (key.isEmpty() || displayName.isEmpty()) return null
+            val enabled = parts[2].toBooleanStrictOrNull() ?: true
+            val presetName = parts[3].trim().ifEmpty { "Custom" }
+            val preamp = (parts[4].toFloatOrNull() ?: 0f).coerceIn(
+                EqualizerSettings.MIN_GAIN_DB,
+                EqualizerSettings.MAX_GAIN_DB,
+            )
+            val rgMode = ReplayGainMode.entries.firstOrNull { it.name == parts[5] } ?: ReplayGainMode.OFF
+            val parsedBands = parts[6].split(',').map { it.toFloatOrNull() ?: 0f }
+            val bands = List(StandardEqFrequenciesHz.size) { index ->
+                parsedBands.getOrElse(index) { 0f }.coerceIn(
+                    EqualizerSettings.MIN_GAIN_DB,
+                    EqualizerSettings.MAX_GAIN_DB,
+                )
+            }
+            return DeviceEqProfile(
+                deviceKey = key,
+                displayName = displayName,
+                enabled = enabled,
+                presetName = presetName,
+                bandGainsDb = bands,
+                preampDb = preamp,
+                replayGainMode = rgMode,
+            )
+        }
+    }
 }

@@ -3,8 +3,23 @@ package com.lunaria.core.mediascanner.metadata
 import com.lunaria.core.model.ReplayGainCalculator
 import java.io.InputStream
 import java.nio.ByteBuffer
-import java.nio.channels.SeekableByteChannel
+import java.nio.channels.FileChannel
 import java.nio.charset.Charset
+
+interface SeekableAudioChannel {
+    fun size(): Long
+    fun position(newPosition: Long)
+    fun read(dst: ByteBuffer): Int
+}
+
+class FileChannelSeekableAdapter(private val channel: FileChannel) : SeekableAudioChannel {
+    override fun size(): Long = channel.size()
+    override fun position(newPosition: Long) {
+        channel.position(newPosition)
+    }
+
+    override fun read(dst: ByteBuffer): Int = channel.read(dst)
+}
 
 data class ReplayGainTags(
     val trackGainDb: Float? = null,
@@ -24,7 +39,7 @@ object ReplayGainTagParser {
         return parseBytes(header)
     }
 
-    fun parseSeekableFlac(channel: SeekableByteChannel): ReplayGainTags {
+    fun parseSeekableFlac(channel: SeekableAudioChannel): ReplayGainTags {
         val fileSize = channel.size()
         if (fileSize < 8L) return ReplayGainTags()
         val magicBuf = ByteBuffer.allocate(4)
@@ -61,7 +76,7 @@ object ReplayGainTagParser {
         return ReplayGainTags()
     }
 
-    fun parseSeekableId3v2(channel: SeekableByteChannel): ReplayGainTags {
+    fun parseSeekableId3v2(channel: SeekableAudioChannel): ReplayGainTags {
         val fileSize = channel.size()
         if (fileSize < 10L) return ReplayGainTags()
         val hdrBuf = ByteBuffer.allocate(10)
@@ -129,7 +144,7 @@ object ReplayGainTagParser {
         return acc.build()
     }
 
-    fun parseSeekableMp4(channel: SeekableByteChannel): ReplayGainTags {
+    fun parseSeekableMp4(channel: SeekableAudioChannel): ReplayGainTags {
         val fileSize = channel.size()
         var offset = 0L
         val hdrBuf = ByteBuffer.allocate(16)
@@ -539,7 +554,7 @@ object ReplayGainTagParser {
         return String(a)
     }
 
-    private fun readFully(channel: SeekableByteChannel, buf: ByteBuffer): Int {
+    private fun readFully(channel: SeekableAudioChannel, buf: ByteBuffer): Int {
         var total = 0
         while (buf.hasRemaining()) {
             val n = channel.read(buf)

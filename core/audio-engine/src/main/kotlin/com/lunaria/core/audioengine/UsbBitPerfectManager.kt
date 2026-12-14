@@ -9,6 +9,7 @@ import android.media.AudioMixerAttributes
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.RequiresApi
 import com.lunaria.core.model.AudioCapabilitiesSnapshot
 import com.lunaria.core.model.AudioOutputMode
 import com.lunaria.core.model.Track
@@ -126,65 +127,74 @@ class UsbBitPerfectManager @Inject constructor(
                 return@withContext inactive
             }
 
-            val usbDevice = capabilitiesInspector.getOutputDevicesSafely(manager)
-                .firstOrNull { capabilitiesInspector.isUsbDevice(it) }
-            if (usbDevice == null) {
-                val inactive = BitPerfectStatus()
-                _routeSnapshot.value = AudioRouteSnapshot(capabilitiesInspector.inspect(), inactive)
-                return@withContext inactive
-            }
-
-            val mediaAttributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build()
-
-            if (mode != AudioOutputMode.PURIST_DIRECT_BIT_PERFECT) {
-                runCatching { manager.clearPreferredMixerAttributes(mediaAttributes, usbDevice) }
-                val inactive = BitPerfectStatus()
-                _routeSnapshot.value = AudioRouteSnapshot(capabilitiesInspector.inspect(), inactive)
-                return@withContext inactive
-            }
-
-            val status = runCatching {
-                val supported = manager.getSupportedMixerAttributes(usbDevice)
-                val candidates = supported.map { attr ->
-                    MixerCandidate(
-                        encoding = attr.format.encoding,
-                        sampleRateHz = attr.format.sampleRate,
-                        channelMask = attr.format.channelMask,
-                        isBitPerfect = attr.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT,
-                    )
-                }
-                val targetRate = track?.audioSpec?.sampleRateHz ?: 48_000
-                val targetBits = track?.audioSpec?.bitDepth ?: 24
-                val chosen = BitPerfectMixerSelector.selectBestBitPerfectCandidate(
-                    candidates = candidates,
-                    targetSampleRateHz = targetRate,
-                    targetBitDepth = targetBits,
-                )
-                val chosenAttr = chosen?.let { match ->
-                    supported.firstOrNull { attr ->
-                        attr.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT &&
-                            attr.format.sampleRate == match.sampleRateHz &&
-                            attr.format.encoding == match.encoding &&
-                            attr.format.channelMask == match.channelMask
-                    }
-                }
-                if (chosenAttr != null &&
-                    manager.setPreferredMixerAttributes(mediaAttributes, usbDevice, chosenAttr)
-                ) {
-                    BitPerfectStatus(
-                        isBitPerfectActive = true,
-                        sampleRateHz = chosenAttr.format.sampleRate,
-                        bitDepth = BitPerfectMixerSelector.encodingBitDepth(chosenAttr.format.encoding),
-                    )
-                } else {
-                    BitPerfectStatus()
-                }
-            }.getOrDefault(BitPerfectStatus())
-
-            _routeSnapshot.value = AudioRouteSnapshot(capabilitiesInspector.inspect(), status)
-            status
+            applyApi34MixerForTrack(manager, mode, track)
         }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun applyApi34MixerForTrack(
+        manager: AudioManager,
+        mode: AudioOutputMode,
+        track: Track?,
+    ): BitPerfectStatus {
+        val usbDevice = capabilitiesInspector.getOutputDevicesSafely(manager)
+            .firstOrNull { capabilitiesInspector.isUsbDevice(it) }
+        if (usbDevice == null) {
+            val inactive = BitPerfectStatus()
+            _routeSnapshot.value = AudioRouteSnapshot(capabilitiesInspector.inspect(), inactive)
+            return inactive
+        }
+
+        val mediaAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+
+        if (mode != AudioOutputMode.PURIST_DIRECT_BIT_PERFECT) {
+            runCatching { manager.clearPreferredMixerAttributes(mediaAttributes, usbDevice) }
+            val inactive = BitPerfectStatus()
+            _routeSnapshot.value = AudioRouteSnapshot(capabilitiesInspector.inspect(), inactive)
+            return inactive
+        }
+
+        val status = runCatching {
+            val supported = manager.getSupportedMixerAttributes(usbDevice)
+            val candidates = supported.map { attr ->
+                MixerCandidate(
+                    encoding = attr.format.encoding,
+                    sampleRateHz = attr.format.sampleRate,
+                    channelMask = attr.format.channelMask,
+                    isBitPerfect = attr.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT,
+                )
+            }
+            val targetRate = track?.audioSpec?.sampleRateHz ?: 48_000
+            val targetBits = track?.audioSpec?.bitDepth ?: 24
+            val chosen = BitPerfectMixerSelector.selectBestBitPerfectCandidate(
+                candidates = candidates,
+                targetSampleRateHz = targetRate,
+                targetBitDepth = targetBits,
+            )
+            val chosenAttr = chosen?.let { match ->
+                supported.firstOrNull { attr ->
+                    attr.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT &&
+                        attr.format.sampleRate == match.sampleRateHz &&
+                        attr.format.encoding == match.encoding &&
+                        attr.format.channelMask == match.channelMask
+                }
+            }
+            if (chosenAttr != null &&
+                manager.setPreferredMixerAttributes(mediaAttributes, usbDevice, chosenAttr)
+            ) {
+                BitPerfectStatus(
+                    isBitPerfectActive = true,
+                    sampleRateHz = chosenAttr.format.sampleRate,
+                    bitDepth = BitPerfectMixerSelector.encodingBitDepth(chosenAttr.format.encoding),
+                )
+            } else {
+                BitPerfectStatus()
+            }
+        }.getOrDefault(BitPerfectStatus())
+
+        _routeSnapshot.value = AudioRouteSnapshot(capabilitiesInspector.inspect(), status)
+        return status
+    }
 }

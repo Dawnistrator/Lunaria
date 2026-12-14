@@ -32,7 +32,7 @@ class LunariaRenderersFactory(
 
     init {
         val extensionMode = if (audioOutputMode == AudioOutputMode.DSP_FLOAT_32 ||
-            Build.VERSION.SDK_INT == Build.VERSION_CODES.O
+            Build.VERSION.SDK_INT <= Build.VERSION_CODES.O
         ) {
             EXTENSION_RENDERER_MODE_PREFER
         } else {
@@ -47,7 +47,7 @@ class LunariaRenderersFactory(
         enableAudioTrackPlaybackParams: Boolean,
     ): AudioSink {
         val builder = DefaultAudioSink.Builder(context)
-            .setEnableFloatOutput(false)
+            .setEnableFloatOutput(audioOutputMode == AudioOutputMode.DSP_FLOAT_32)
             .setEnableAudioOutputPlaybackParameters(false)
         if (audioOutputMode == AudioOutputMode.DSP_FLOAT_32 && dspConfigStore != null) {
             builder.setAudioProcessorChain(
@@ -81,7 +81,7 @@ class LunariaRenderersFactory(
         if (!isFfmpegAvailable()) return
         val ffmpegRenderer = FfmpegAudioRenderer(eventHandler, eventListener, audioSink)
         val preferExtension = audioOutputMode == AudioOutputMode.DSP_FLOAT_32 ||
-            Build.VERSION.SDK_INT == Build.VERSION_CODES.O
+            Build.VERSION.SDK_INT <= Build.VERSION_CODES.O
         if (preferExtension) {
             out.add(0, ffmpegRenderer)
         } else {

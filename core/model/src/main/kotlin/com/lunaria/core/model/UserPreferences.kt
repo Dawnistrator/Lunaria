@@ -9,6 +9,7 @@ data class UserPreferences(
     val audioOutputMode: AudioOutputMode = AudioOutputMode.DSP_FLOAT_32,
     val folderFilter: FolderFilterConfig = FolderFilterConfig(),
     val equalizer: EqualizerSettings = EqualizerSettings(),
+    val deviceEqProfiles: Map<String, DeviceEqProfile> = emptyMap(),
 )
 
 /** Runtime state of the audio-library permission as the UI should present it. */

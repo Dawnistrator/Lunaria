@@ -58,7 +58,7 @@ class LunariaDspConfigStore @Inject constructor() {
     }
 
     fun updateEqualizerSettings(transform: (EqualizerSettings) -> EqualizerSettings) {
-        state.updateAndGet { prev ->
+        updateState { prev ->
             prev.copy(
                 version = versionCounter.incrementAndGet(),
                 settings = transform(prev.settings),
@@ -67,7 +67,7 @@ class LunariaDspConfigStore @Inject constructor() {
     }
 
     fun updateBypassed(bypassed: Boolean) {
-        state.updateAndGet { prev ->
+        updateState { prev ->
             if (prev.bypassed == bypassed) {
                 prev
             } else {
@@ -76,6 +76,14 @@ class LunariaDspConfigStore @Inject constructor() {
                     bypassed = bypassed,
                 )
             }
+        }
+    }
+
+    private inline fun updateState(transform: (DspConfigSnapshot) -> DspConfigSnapshot) {
+        while (true) {
+            val prev = state.get()
+            val next = transform(prev)
+            if (next === prev || state.compareAndSet(prev, next)) return
         }
     }
 }

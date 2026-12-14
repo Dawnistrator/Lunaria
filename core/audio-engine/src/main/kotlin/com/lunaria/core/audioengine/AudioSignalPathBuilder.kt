@@ -71,9 +71,9 @@ object AudioSignalPathBuilder {
 
         val chain = when {
             isBluetooth -> listOfNotNull(
-                if (mode == AudioOutputMode.DSP_FLOAT_32) "32-bit Float DSP" else "PCM AudioSink",
+                if (mode == AudioOutputMode.DSP_FLOAT_32) "32-bit Float DSP → AudioFlinger" else "PCM AudioSink",
                 if (mode == AudioOutputMode.DSP_FLOAT_32) dspSummary else null,
-                "Bluetooth A2DP • System-managed",
+                "Bluetooth A2DP (LDAC / AAC / SBC • System-managed)",
             )
 
             isBitPerfect -> listOf(

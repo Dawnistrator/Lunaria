@@ -1,9 +1,9 @@
 package com.lunaria.core.mediascanner
 
 import com.lunaria.core.mediascanner.metadata.ReplayGainTagParser
+import com.lunaria.core.mediascanner.metadata.SeekableAudioChannel
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
-import java.nio.channels.SeekableByteChannel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -214,9 +214,8 @@ class ReplayGainTagParserTest {
         return out.toByteArray()
     }
 
-    private class InMemorySeekableByteChannel(private val data: ByteArray) : SeekableByteChannel {
+    private class InMemorySeekableByteChannel(private val data: ByteArray) : SeekableAudioChannel {
         private var pos = 0L
-        private var open = true
 
         override fun read(dst: ByteBuffer): Int {
             if (pos >= data.size) return -1
@@ -226,19 +225,11 @@ class ReplayGainTagParserTest {
             return count
         }
 
-        override fun write(src: ByteBuffer): Int = throw UnsupportedOperationException()
-        override fun position(): Long = pos
-        override fun position(newPosition: Long): SeekableByteChannel {
+        override fun position(newPosition: Long) {
             pos = newPosition.coerceAtLeast(0L)
-            return this
         }
 
         override fun size(): Long = data.size.toLong()
-        override fun truncate(size: Long): SeekableByteChannel = throw UnsupportedOperationException()
-        override fun isOpen(): Boolean = open
-        override fun close() {
-            open = false
-        }
     }
 
     private fun buildMinimalFlacWithComments(comments: List<String>): ByteArray {

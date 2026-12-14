@@ -99,3 +99,26 @@ data class EqualizerSettings(
         const val MAX_CROSSFADE_SEC = 12
     }
 }
+
+/** Saved EQ profile automatically recalled when a matching Bluetooth or audio output connects. */
+data class DeviceEqProfile(
+    val deviceKey: String,
+    val displayName: String,
+    val enabled: Boolean,
+    val presetName: String,
+    val bandGainsDb: List<Float>,
+    val preampDb: Float,
+    val replayGainMode: ReplayGainMode = ReplayGainMode.OFF,
+) {
+    fun normalizedBandGains(): List<Float> = List(StandardEqFrequenciesHz.size) { index ->
+        bandGainsDb.getOrElse(index) { 0f }.coerceIn(
+            EqualizerSettings.MIN_GAIN_DB,
+            EqualizerSettings.MAX_GAIN_DB,
+        )
+    }
+
+    companion object {
+        fun normalizeDeviceKey(label: String): String =
+            label.trim().lowercase().replace(Regex("\\s+"), " ")
+    }
+}
