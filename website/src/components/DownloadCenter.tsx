@@ -8,11 +8,14 @@ import {
   Copy,
   DownloadSimple,
   Monitor,
+  TerminalWindow,
   WarningCircle,
 } from "@phosphor-icons/react";
+import { LunariaMark } from "@/components/LunariaMark";
 import { useAppPreferences } from "@/components/Providers";
 import {
   GITHUB_RELEASES_URL,
+  type AndroidEditionId,
   type ApkAsset,
   type DesktopReleaseInfo,
   type ReleaseInfo,
@@ -23,6 +26,14 @@ interface DownloadCenterProps {
   initialRelease: ReleaseInfo;
   initialWindowsRelease?: DesktopReleaseInfo | null;
   initialSource: "github" | "fallback";
+}
+
+function getEditionAssets(release: ReleaseInfo, edition: AndroidEditionId): ApkAsset[] {
+  const fromMap = release.editions?.[edition];
+  if (Array.isArray(fromMap)) {
+    return fromMap;
+  }
+  return edition === "standard" ? release.assets : [];
 }
 
 export function DownloadCenter({
@@ -36,26 +47,48 @@ export function DownloadCenter({
     initialWindowsRelease,
   );
   const [source, setSource] = useState<"github" | "fallback">(initialSource);
+  const [selectedEdition, setSelectedEdition] = useState<AndroidEditionId>("standard");
   const [selectedAbi, setSelectedAbi] = useState<string>(
-    initialRelease.assets[0]?.abi ?? "arm64-v8a",
+    getEditionAssets(initialRelease, "standard")[0]?.abi ?? "arm64-v8a",
   );
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const [buildCmdCopyStatus, setBuildCmdCopyStatus] = useState<"idle" | "copied" | "failed">(
+    "idle",
+  );
 
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const editionTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const abiTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const copyTimerRef = useRef<number | null>(null);
+  const buildCmdTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
+      if (buildCmdTimerRef.current !== null) {
+        window.clearTimeout(buildCmdTimerRef.current);
+      }
     };
   }, []);
 
+  const editions = copy.download.editions;
+  const activeEditionMeta =
+    editions.find((item) => item.id === selectedEdition) ?? editions[0];
+  const editionAssets = getEditionAssets(release, selectedEdition);
   const selectedAsset: ApkAsset | undefined =
-    release.assets.find((item) => item.abi === selectedAbi) ?? release.assets[0];
+    editionAssets.find((item) => item.abi === selectedAbi) ?? editionAssets[0];
+
+  const handleSelectEdition = (nextEdition: AndroidEditionId) => {
+    setSelectedEdition(nextEdition);
+    const nextAssets = getEditionAssets(release, nextEdition);
+    const defaultAbi = nextEdition === "classic" ? "armeabi-v7a" : "arm64-v8a";
+    setSelectedAbi(nextAssets[0]?.abi ?? defaultAbi);
+    setCopyStatus("idle");
+    setBuildCmdCopyStatus("idle");
+  };
 
   const handleRefreshRelease = async () => {
     setIsLoading(true);
@@ -72,8 +105,10 @@ export function DownloadCenter({
       if (data.source === "fallback") {
         setErrorMessage(copy.download.retryHint);
       }
-      if (!data.release.assets.some((item) => item.abi === selectedAbi)) {
-        setSelectedAbi(data.release.assets[0]?.abi ?? "arm64-v8a");
+      const nextAssets = getEditionAssets(data.release, selectedEdition);
+      if (!nextAssets.some((item) => item.abi === selectedAbi)) {
+        const defaultAbi = selectedEdition === "classic" ? "armeabi-v7a" : "arm64-v8a";
+        setSelectedAbi(nextAssets[0]?.abi ?? defaultAbi);
       }
     } catch {
       setErrorMessage(copy.download.retryHint);
@@ -99,32 +134,83 @@ export function DownloadCenter({
     }
   };
 
-  const handleAbiKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    const assets = release.assets;
-    if (assets.length === 0) return;
+  const handleCopyBuildCmd = async () => {
+    if (!activeEditionMeta?.gradleCmd) return;
+    if (buildCmdTimerRef.current !== null) {
+      window.clearTimeout(buildCmdTimerRef.current);
+      buildCmdTimerRef.current = null;
+    }
+    try {
+      await navigator.clipboard.writeText(activeEditionMeta.gradleCmd);
+      setBuildCmdCopyStatus("copied");
+      buildCmdTimerRef.current = window.setTimeout(
+        () => setBuildCmdCopyStatus("idle"),
+        2200,
+      );
+    } catch {
+      setBuildCmdCopyStatus("failed");
+      buildCmdTimerRef.current = window.setTimeout(
+        () => setBuildCmdCopyStatus("idle"),
+        3000,
+      );
+    }
+  };
+
+  const handleEditionKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    idx: number,
+  ) => {
+    if (editions.length === 0) return;
     let nextIdx: number | null = null;
     if (event.key === "ArrowRight") {
-      nextIdx = (idx + 1) % assets.length;
+      nextIdx = (idx + 1) % editions.length;
     } else if (event.key === "ArrowLeft") {
-      nextIdx = (idx - 1 + assets.length) % assets.length;
+      nextIdx = (idx - 1 + editions.length) % editions.length;
     } else if (event.key === "Home") {
       nextIdx = 0;
     } else if (event.key === "End") {
-      nextIdx = assets.length - 1;
+      nextIdx = editions.length - 1;
     }
     if (nextIdx === null) return;
     event.preventDefault();
-    const targetAsset = assets[nextIdx];
+    const targetEdition = editions[nextIdx];
+    if (!targetEdition) return;
+    handleSelectEdition(targetEdition.id);
+    editionTabRefs.current[nextIdx]?.focus();
+  };
+
+  const handleAbiKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (editionAssets.length === 0) return;
+    let nextIdx: number | null = null;
+    if (event.key === "ArrowRight") {
+      nextIdx = (idx + 1) % editionAssets.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIdx = (idx - 1 + editionAssets.length) % editionAssets.length;
+    } else if (event.key === "Home") {
+      nextIdx = 0;
+    } else if (event.key === "End") {
+      nextIdx = editionAssets.length - 1;
+    }
+    if (nextIdx === null) return;
+    event.preventDefault();
+    const targetAsset = editionAssets[nextIdx];
     if (!targetAsset) return;
     setSelectedAbi(targetAsset.abi);
     setCopyStatus("idle");
-    tabRefs.current[nextIdx]?.focus();
+    abiTabRefs.current[nextIdx]?.focus();
   };
 
   const copyStatusAnnouncement =
     copyStatus === "copied"
       ? copy.download.copiedSha
       : copyStatus === "failed"
+        ? copy.download.copyFailed
+        : "";
+
+  const buildCmdAnnouncement =
+    buildCmdCopyStatus === "copied"
+      ? copy.download.copiedBuildCmd
+      : buildCmdCopyStatus === "failed"
         ? copy.download.copyFailed
         : "";
 
@@ -181,197 +267,176 @@ export function DownloadCenter({
         )}
 
         <div className="lunaria-card mt-8 rounded-2xl p-4 sm:p-6" aria-busy={isLoading}>
-          <p className="body-5 text-[var(--text-muted)]">{copy.download.archLabel}</p>
+          {/* Step 1: Android Edition Picker */}
+          <div>
+            <p className="body-5 text-[var(--text-muted)]">{copy.download.editionsLabel}</p>
 
-          {isLoading ? (
-            <div className="mt-4 space-y-3" aria-live="polite">
-              <p className="body-5 text-[var(--text-secondary)]">
-                {copy.download.loadingState}
-              </p>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-                {["arm64", "univ", "arm32", "x64", "x86"].map((slot) => (
-                  <div
-                    key={slot}
-                    className="h-12 rounded-xl opacity-60 lunaria-raised"
-                  />
-                ))}
-              </div>
-            </div>
-          ) : release.assets.length === 0 ? (
-            <div className="mt-4 rounded-xl p-6 lunaria-raised">
-              <p className="body-3 text-[var(--text-secondary)]">
-                {copy.download.emptyState}
-              </p>
-            </div>
-          ) : (
-            <>
-              <div
-                role="tablist"
-                aria-label={copy.download.archLabel}
-                className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
-              >
-                {release.assets.map((asset, idx) => {
-                  const selected = selectedAsset?.abi === asset.abi;
-                  return (
-                    <button
-                      key={asset.abi}
-                      ref={(el) => {
-                        tabRefs.current[idx] = el;
-                      }}
-                      id={`abi-tab-${asset.abi}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      aria-controls="apk-asset-panel"
-                      tabIndex={selected ? 0 : -1}
-                      onClick={() => {
-                        setSelectedAbi(asset.abi);
-                        setCopyStatus("idle");
-                      }}
-                      onKeyDown={(e) => handleAbiKeyDown(e, idx)}
-                      className="flex min-h-12 min-w-0 flex-col items-start justify-center rounded-xl px-3.5 py-2.5 text-left transition-colors duration-200"
-                      style={{
-                        backgroundColor: selected
-                          ? "var(--accent-fill)"
-                          : "var(--surface-raised)",
-                        color: selected ? "var(--on-accent)" : "var(--text-primary)",
-                        border: selected
-                          ? "1px solid var(--accent-fill)"
-                          : "1px solid var(--ui-border)",
-                      }}
-                    >
-                      <div className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                        <span className="button-sm mono-tabular whitespace-nowrap">
-                          {asset.label}
-                        </span>
-                        {asset.recommended && (
-                          <span
-                            className="caption-4 whitespace-nowrap rounded-md px-1.5 py-0.5"
+            <div
+              role="tablist"
+              aria-label={copy.download.editionsLabel}
+              className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3"
+            >
+              {editions.map((edition, idx) => {
+                const selected = selectedEdition === edition.id;
+                return (
+                  <button
+                    key={edition.id}
+                    ref={(el) => {
+                      editionTabRefs.current[idx] = el;
+                    }}
+                    id={`edition-tab-${edition.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    aria-controls="edition-panel"
+                    tabIndex={selected ? 0 : -1}
+                    onClick={() => handleSelectEdition(edition.id)}
+                    onKeyDown={(e) => handleEditionKeyDown(e, idx)}
+                    className="flex min-w-0 flex-col justify-between rounded-xl p-4 text-left transition-colors duration-200"
+                    style={{
+                      backgroundColor: selected
+                        ? "var(--surface-raised)"
+                        : "var(--surface)",
+                      border: selected
+                        ? "1px solid var(--accent)"
+                        : "1px solid var(--ui-border)",
+                    }}
+                  >
+                    <div>
+                      <div className="flex items-start gap-3">
+                        <LunariaMark
+                          variant={edition.id}
+                          className="h-10 w-10 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="title-3 text-[var(--text-primary)]">
+                            {edition.name}
+                          </div>
+                          <div
+                            className="caption-4 mono-tabular mt-0.5"
                             style={{
-                              backgroundColor: selected
-                                ? "rgba(245, 250, 252, 0.16)"
-                                : "var(--surface)",
-                              color: selected ? "var(--on-accent)" : "var(--accent)",
+                              color: selected ? "var(--accent)" : "var(--text-muted)",
                             }}
                           >
-                            {copy.download.recommendedBadge}
-                          </span>
-                        )}
+                            {edition.badge}
+                          </div>
+                        </div>
                       </div>
-                      <span
-                        className="caption-4 mono-tabular mt-1"
-                        style={{
-                          color: selected
-                            ? "rgba(245, 250, 252, 0.85)"
-                            : "var(--text-muted)",
-                        }}
-                      >
-                        {asset.sizeFormatted}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
 
-              {selectedAsset && (
-                <div
-                  id="apk-asset-panel"
-                  role="tabpanel"
-                  aria-labelledby={`abi-tab-${selectedAsset.abi}`}
-                  className="mt-6 grid gap-6 pt-6 lg:grid-cols-12 lg:items-center"
-                  style={{ borderTop: "1px solid var(--hairline)" }}
-                >
-                  <div className="min-w-0 lg:col-span-8">
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:gap-x-8">
+                      <p className="body-6 mt-3 text-[var(--text-secondary)]">
+                        {edition.summary}
+                      </p>
+                    </div>
+
+                    <div className="caption-4 mono-tabular mt-3 truncate text-[var(--text-muted)]">
+                      {edition.iconColorLabel} · {edition.packageId}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="caption-2 mt-3 text-[var(--text-muted)]">
+              {copy.download.sideBySideNote}
+            </p>
+          </div>
+
+          {/* Step 2: APK Architecture & Release Asset Panel */}
+          <div
+            id="edition-panel"
+            role="tabpanel"
+            aria-labelledby={`edition-tab-${selectedEdition}`}
+            className="mt-6 pt-6"
+            style={{ borderTop: "1px solid var(--hairline)" }}
+          >
+            {isLoading ? (
+              <div className="space-y-3" aria-live="polite">
+                <p className="body-5 text-[var(--text-secondary)]">
+                  {copy.download.loadingState}
+                </p>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+                  {["arm64", "univ", "arm32"].map((slot) => (
+                    <div
+                      key={slot}
+                      className="h-12 rounded-xl opacity-60 lunaria-raised"
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : editionAssets.length === 0 ? (
+              <div className="lunaria-raised rounded-xl p-4 sm:p-6">
+                <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+                  <div className="min-w-0 max-w-[680px]">
+                    <div className="flex items-center gap-3">
+                      <LunariaMark
+                        variant={selectedEdition}
+                        className="h-9 w-9 shrink-0"
+                      />
                       <div>
-                        <div className="caption-4 text-[var(--text-muted)]">
-                          {copy.download.versionLabel}
-                        </div>
-                        <div className="title-3 mono-tabular mt-1 whitespace-nowrap text-[var(--text-primary)]">
-                          {release.tagName}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="caption-4 text-[var(--text-muted)]">
-                          {copy.download.sizeLabel}
-                        </div>
-                        <div className="title-3 mono-tabular mt-1 whitespace-nowrap text-[var(--text-primary)]">
-                          {selectedAsset.sizeFormatted}
-                        </div>
-                      </div>
-                      <div className="col-span-2 min-w-0 sm:col-span-1">
-                        <div className="caption-4 text-[var(--text-muted)]">
-                          {copy.download.fileNameLabel}
-                        </div>
-                        <div className="body-5 mono-tabular mt-1 break-all text-[var(--text-primary)]">
-                          {selectedAsset.fileName}
-                        </div>
+                        <h3 className="title-3 text-[var(--text-primary)]">
+                          {activeEditionMeta.name}
+                        </h3>
+                        <p className="caption-4 text-[var(--accent)]">
+                          {copy.download.pendingReleaseHeading}
+                        </p>
                       </div>
                     </div>
 
-                    <p className="body-3 mt-4 text-[var(--text-secondary)]">
-                      {selectedAsset.description[locale]}
+                    <p className="body-6 mt-3 text-[var(--text-secondary)]">
+                      {copy.download.pendingReleaseBody}
                     </p>
 
-                    {selectedAsset.sha256 && (
-                      <div className="mt-4">
-                        <div className="caption-4 text-[var(--text-muted)]">
-                          {copy.download.shaLabel}
-                        </div>
-                        <div className="lunaria-raised mt-1.5 flex flex-col gap-2 rounded-xl p-2.5 sm:flex-row sm:items-center sm:justify-between">
-                          <div
-                            tabIndex={0}
-                            role="region"
-                            aria-label={copy.download.shaLabel}
-                            className="min-w-0 flex-1 overflow-x-auto rounded-lg px-1.5 py-1"
-                          >
-                            <code className="caption-4 mono-tabular whitespace-nowrap [overflow-wrap:normal] text-[var(--text-secondary)]">
-                              {selectedAsset.sha256}
-                            </code>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={handleCopySha}
-                            className="btn-secondary caption-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 sm:w-auto"
-                          >
-                            {copyStatus === "copied" ? (
-                              <Check
-                                size={15}
-                                aria-hidden="true"
-                                className="text-[var(--accent)]"
-                              />
-                            ) : (
-                              <Copy size={15} aria-hidden="true" />
-                            )}
-                            <span>
-                              {copyStatus === "copied"
-                                ? copy.download.copiedSha
-                                : copyStatus === "failed"
-                                  ? copy.download.copyFailed
-                                  : copy.download.copySha}
-                            </span>
-                          </button>
-                          <span role="status" aria-live="polite" className="sr-only">
-                            {copyStatusAnnouncement}
-                          </span>
-                        </div>
+                    <div className="mt-4">
+                      <div className="caption-4 text-[var(--text-muted)]">
+                        {copy.download.buildLocallyLabel}
                       </div>
-                    )}
+                      <div
+                        className="mt-1.5 flex flex-col gap-2 rounded-lg p-2.5 sm:flex-row sm:items-center sm:justify-between"
+                        style={{
+                          backgroundColor: "var(--surface)",
+                          border: "1px solid var(--hairline)",
+                        }}
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-1.5 py-1">
+                          <TerminalWindow
+                            size={15}
+                            aria-hidden="true"
+                            className="shrink-0 text-[var(--accent)]"
+                          />
+                          <code className="caption-4 mono-tabular whitespace-nowrap text-[var(--text-primary)]">
+                            {activeEditionMeta.gradleCmd}
+                          </code>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleCopyBuildCmd}
+                          className="btn-secondary caption-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 sm:w-auto"
+                        >
+                          {buildCmdCopyStatus === "copied" ? (
+                            <Check
+                              size={15}
+                              aria-hidden="true"
+                              className="text-[var(--accent)]"
+                            />
+                          ) : (
+                            <Copy size={15} aria-hidden="true" />
+                          )}
+                          <span>
+                            {buildCmdCopyStatus === "copied"
+                              ? copy.download.copiedBuildCmd
+                              : buildCmdCopyStatus === "failed"
+                                ? copy.download.copyFailed
+                                : copy.download.copyBuildCmd}
+                          </span>
+                        </button>
+                        <span role="status" aria-live="polite" className="sr-only">
+                          {buildCmdAnnouncement}
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:col-span-4 lg:flex-col lg:items-end">
-                    <a
-                      href={selectedAsset.downloadUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-primary button-md inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-center no-underline sm:w-auto"
-                    >
-                      <DownloadSimple size={18} aria-hidden="true" />
-                      <span>
-                        {copy.download.downloadApk} ({selectedAsset.abi})
-                      </span>
-                    </a>
-
+                  <div className="flex flex-col gap-3 sm:flex-row lg:shrink-0 lg:flex-col lg:items-end">
                     <a
                       href={release.htmlUrl || GITHUB_RELEASES_URL}
                       target="_blank"
@@ -383,9 +448,193 @@ export function DownloadCenter({
                     </a>
                   </div>
                 </div>
-              )}
-            </>
-          )}
+              </div>
+            ) : (
+              <>
+                <p className="body-5 text-[var(--text-muted)]">{copy.download.archLabel}</p>
+
+                <div
+                  role="tablist"
+                  aria-label={copy.download.archLabel}
+                  className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
+                >
+                  {editionAssets.map((asset, idx) => {
+                    const selected = selectedAsset?.abi === asset.abi;
+                    return (
+                      <button
+                        key={`${selectedEdition}-${asset.abi}`}
+                        ref={(el) => {
+                          abiTabRefs.current[idx] = el;
+                        }}
+                        id={`abi-tab-${selectedEdition}-${asset.abi}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        aria-controls="apk-asset-panel"
+                        tabIndex={selected ? 0 : -1}
+                        onClick={() => {
+                          setSelectedAbi(asset.abi);
+                          setCopyStatus("idle");
+                        }}
+                        onKeyDown={(e) => handleAbiKeyDown(e, idx)}
+                        className="flex min-h-12 min-w-0 flex-col items-start justify-center rounded-xl px-3.5 py-2.5 text-left transition-colors duration-200"
+                        style={{
+                          backgroundColor: selected
+                            ? "var(--accent-fill)"
+                            : "var(--surface-raised)",
+                          color: selected ? "var(--on-accent)" : "var(--text-primary)",
+                          border: selected
+                            ? "1px solid var(--accent-fill)"
+                            : "1px solid var(--ui-border)",
+                        }}
+                      >
+                        <div className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                          <span className="button-sm mono-tabular whitespace-nowrap">
+                            {asset.label}
+                          </span>
+                          {asset.recommended && (
+                            <span
+                              className="caption-4 whitespace-nowrap rounded-md px-1.5 py-0.5"
+                              style={{
+                                backgroundColor: selected
+                                  ? "rgba(245, 250, 252, 0.16)"
+                                  : "var(--surface)",
+                                color: selected ? "var(--on-accent)" : "var(--accent)",
+                              }}
+                            >
+                              {copy.download.recommendedBadge}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className="caption-4 mono-tabular mt-1"
+                          style={{
+                            color: selected
+                              ? "rgba(245, 250, 252, 0.85)"
+                              : "var(--text-muted)",
+                          }}
+                        >
+                          {asset.sizeFormatted}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {selectedAsset && (
+                  <div
+                    id="apk-asset-panel"
+                    role="tabpanel"
+                    aria-labelledby={`abi-tab-${selectedEdition}-${selectedAsset.abi}`}
+                    className="mt-6 grid gap-6 pt-6 lg:grid-cols-12 lg:items-center"
+                    style={{ borderTop: "1px solid var(--hairline)" }}
+                  >
+                    <div className="min-w-0 lg:col-span-8">
+                      <div className="grid grid-cols-2 gap-4 sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:gap-x-8">
+                        <div>
+                          <div className="caption-4 text-[var(--text-muted)]">
+                            {copy.download.versionLabel}
+                          </div>
+                          <div className="title-3 mono-tabular mt-1 whitespace-nowrap text-[var(--text-primary)]">
+                            {release.tagName}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="caption-4 text-[var(--text-muted)]">
+                            {copy.download.sizeLabel}
+                          </div>
+                          <div className="title-3 mono-tabular mt-1 whitespace-nowrap text-[var(--text-primary)]">
+                            {selectedAsset.sizeFormatted}
+                          </div>
+                        </div>
+                        <div className="col-span-2 min-w-0 sm:col-span-1">
+                          <div className="caption-4 text-[var(--text-muted)]">
+                            {copy.download.fileNameLabel}
+                          </div>
+                          <div className="body-5 mono-tabular mt-1 break-all text-[var(--text-primary)]">
+                            {selectedAsset.fileName}
+                          </div>
+                        </div>
+                      </div>
+
+                      <p className="body-3 mt-4 text-[var(--text-secondary)]">
+                        {selectedAsset.description[locale]}
+                      </p>
+
+                      {selectedAsset.sha256 && (
+                        <div className="mt-4">
+                          <div className="caption-4 text-[var(--text-muted)]">
+                            {copy.download.shaLabel}
+                          </div>
+                          <div className="lunaria-raised mt-1.5 flex flex-col gap-2 rounded-xl p-2.5 sm:flex-row sm:items-center sm:justify-between">
+                            <div
+                              tabIndex={0}
+                              role="region"
+                              aria-label={copy.download.shaLabel}
+                              className="min-w-0 flex-1 overflow-x-auto rounded-lg px-1.5 py-1"
+                            >
+                              <code className="caption-4 mono-tabular whitespace-nowrap [overflow-wrap:normal] text-[var(--text-secondary)]">
+                                {selectedAsset.sha256}
+                              </code>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={handleCopySha}
+                              className="btn-secondary caption-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 sm:w-auto"
+                            >
+                              {copyStatus === "copied" ? (
+                                <Check
+                                  size={15}
+                                  aria-hidden="true"
+                                  className="text-[var(--accent)]"
+                                />
+                              ) : (
+                                <Copy size={15} aria-hidden="true" />
+                              )}
+                              <span>
+                                {copyStatus === "copied"
+                                  ? copy.download.copiedSha
+                                  : copyStatus === "failed"
+                                    ? copy.download.copyFailed
+                                    : copy.download.copySha}
+                              </span>
+                            </button>
+                            <span role="status" aria-live="polite" className="sr-only">
+                              {copyStatusAnnouncement}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:col-span-4 lg:flex-col lg:items-end">
+                      <a
+                        href={selectedAsset.downloadUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-primary button-md inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-center no-underline sm:w-auto"
+                      >
+                        <DownloadSimple size={18} aria-hidden="true" />
+                        <span>
+                          {copy.download.downloadApk} {activeEditionMeta.name} ({selectedAsset.abi})
+                        </span>
+                      </a>
+
+                      <a
+                        href={release.htmlUrl || GITHUB_RELEASES_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-center no-underline sm:w-auto"
+                      >
+                        <span>{copy.download.viewAllReleases}</span>
+                        <ArrowUpRight size={16} aria-hidden="true" />
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         </div>
 
         {/* Lunaria Desktop for Windows x64 */}

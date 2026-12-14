@@ -22,7 +22,7 @@ export default async function HomePage() {
       {
         "@type": "SoftwareApplication",
         name: "Lunaria",
-        operatingSystem: ["Android 8.0+", "Windows 10/11 (x64)"],
+        operatingSystem: ["Android 6.0+", "Windows 10/11 (x64)"],
         applicationCategory: "MultimediaApplication",
         softwareVersion: release.tagName.replace(/^v/i, ""),
         downloadUrl: release.htmlUrl,

@@ -10,7 +10,7 @@
 
 [![Website](https://img.shields.io/badge/Website-lunarias.vercel.app-32428A?style=flat-square)](https://lunarias.vercel.app)
 [![Release](https://img.shields.io/github/v/release/Dawnistrator/Lunaria?style=flat-square&label=Release&color=32428A)](https://github.com/Dawnistrator/Lunaria/releases)
-[![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9336)-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
+[![Android](https://img.shields.io/badge/Android-6.0%2B%20(API%2023%E2%80%9336)-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
 [![Windows](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6?style=flat-square&logo=windows&logoColor=white)](desktop/README.md)
 [![Rust](https://img.shields.io/badge/Rust-2024%20%C2%B7%20Slint%201.19-DEA584?style=flat-square&logo=rust&logoColor=white)](desktop/Cargo.toml)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21%20%C2%B7%20Compose%20M3%201.5-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
@@ -61,14 +61,27 @@ Grab signed installers and packages from [**GitHub Releases**](https://github.co
 | `Lunaria-v*-windows-x64-setup.exe` | Per-user NSIS Installer into `%LOCALAPPDATA%\Programs\Lunaria` (no UAC elevation, Start Menu & audio associations) |
 | `Lunaria-v*-windows-x64-portable.zip` | Zero-install portable package (`lunaria.exe` + `portable.flag`, stores data locally in `./data/`) |
 
-### Android (`8.0+`)
+### Android — Choose Your Edition
 
-| File | Recommended For |
+All three Android editions share Lunaria's offline 32-bit float audio engine, declare zero network permissions (`INTERNET` / `ACCESS_NETWORK_STATE`), and use distinct package IDs so they can be installed side by side.
+
+| Edition | Min Android | UI & Highlights | Best For | Package ID |
+| :--- | :--- | :--- | :--- | :--- |
+| <img src="website/public/icon.svg" width="24" height="24" align="absmiddle" alt="Lunar Indigo icon" /> **Lunaria** (Lunar Indigo) | Android 8.0+ (API 26) | Material 3 Expressive, Glance home widget, Android Auto, In-File Tag Editor, Virtual CUE | Modern phones wanting the complete feature set | `com.lunaria.music` |
+| <img src="website/public/icon-eclipse.svg" width="24" height="24" align="absmiddle" alt="Pure Black icon" /> **Lunaria Eclipse** (Pure Black) | Android 7.0+ (API 24) | Bespoke Dark Glass (pure Compose Foundation, zero Material 3), gesture player, 10-band Bode DSP, per-device TWS/LDAC Auto-EQ | Audiophiles wanting a dark glass UI without Material 3 | `com.lunaria.music.eclipse` |
+| <img src="website/public/icon-classic.svg" width="24" height="24" align="absmiddle" alt="Moonlight Silver icon" /> **Lunaria Classic** (Moonlight Silver) | Android 6.0+ (API 23) | Minimalist native XML Views (`RecyclerView`), fast folder & track browsing, low-RAM `RGB_565` artwork cache | Legacy Android 6/7 devices, dedicated DAPs, low-RAM phones | `com.lunaria.music.legacy` |
+
+#### Release APK Files
+
+| File | Edition & Recommended Device |
 | :--- | :--- |
-| `Lunaria-v*-arm64-v8a.apk` | Most modern Android phones (Android 8.0+ 64-bit ARM — smallest download) |
-| `Lunaria-v*-universal.apk` | Any Android device if you are unsure of your CPU architecture |
-| `Lunaria-v*-armeabi-v7a.apk` | Older 32-bit ARM devices |
-| `Lunaria-v*-x86_64.apk` / `Lunaria-v*-x86.apk` | Emulators and x86/x86_64 ChromeOS devices |
+| `Lunaria-v*-arm64-v8a.apk` | **Lunaria** for modern 64-bit ARM phones (Android 8.0+, smallest APK) |
+| `Lunaria-v*-universal.apk` | **Lunaria** universal package if you are unsure of your CPU architecture |
+| `Lunaria-Eclipse-v*-arm64-v8a.apk` | **Lunaria Eclipse** for modern 64-bit ARM phones (Android 7.0+, recommended) |
+| `Lunaria-Eclipse-v*-universal.apk` | **Lunaria Eclipse** universal package if you are unsure of your CPU architecture |
+| `Lunaria-Classic-v*-armeabi-v7a.apk` | **Lunaria Classic** for 32-bit ARM phones and classic DAPs (Android 6.0+, recommended for legacy devices) |
+| `Lunaria-Classic-v*-arm64-v8a.apk` | **Lunaria Classic** for 64-bit ARM phones wanting minimalist XML Views & minimal RAM usage |
+| `Lunaria-Classic-v*-universal.apk` | **Lunaria Classic** universal package for any Android 6.0+ device |
 
 ---
 
@@ -87,8 +100,9 @@ flowchart LR
 ```
 
 - **Float DSP Pipeline:** End-to-end 32-bit float (`LunariaAudioProcessorChain` on Android) and 64-bit internal / 32-bit float I/O (`lunaria-dsp` on Windows) featuring real-time 10-band RBJ biquad EQ + live Bode curve, parametric AutoEQ `.txt` import, ReplayGain/R128 headroom, L/R balance, mono downmix, soft limiter, pitch-preserving playback speed (`0.5x`–`2.0x`), and equal-power cosine crossfade.
+- **Bluetooth TWS / LDAC Optimization:** Enables true 32-bit float `AudioTrack` (`PCM_FLOAT`) output in DSP mode to preserve 24-bit LDAC headroom through AudioFlinger, paired with automatic per-device Bluetooth/output **Auto-EQ** profile switching (`LunariaPlaybackService`).
 - **Bit-Perfect Hardware Output:** Supports Direct PCM / USB DAC exclusive routing on Android 13+/14+ and **WASAPI Exclusive** on Windows (`24-in-32` container negotiation) with automatic pause on DAC disconnect.
-- **Format Coverage:** Platform codecs + bundled **NextLib FFmpeg (`1.11.1-0.19.0`)** on Android and pure-Rust **Symphonia** on Windows for FLAC, WAV, ALAC, AAC, MP3, OGG Vorbis, AIFF, APE, WavPack, and WMA.
+- **Format Coverage:** Platform codecs + bundled **NextLib FFmpeg (`1.11.1-0.19.0`)** on Android (down to Android 6.0 via Lunaria Classic) and pure-Rust **Symphonia** on Windows for FLAC, WAV, ALAC, AAC, MP3, OGG Vorbis, AIFF, APE, WavPack, and WMA.
 
 ### 2. Tactile Craft & Lunar Indigo Identity
 - **Concept B Monogram & Lunar Indigo (`#32428A`):** Unified visual identity across Android, Windows Desktop, and Web (`#0D101B` night / `#F5F7FC` light baselines — documented in [`website/DESIGN.md`](website/DESIGN.md)).
@@ -105,11 +119,13 @@ flowchart LR
 - **Automatic Discord Rich Presence:** Enabled by default with a one-click **Discord RPC: On / Off** toggle in Settings. Connects strictly via local Windows Named Pipes (`\\.\pipe\discord-ipc-0..9`) to show active Track Title, Artist, and `Codec • Bitrate • Sample Rate` (`PLAY`/`PAUSE` sync with zero HTTP/network libraries).
 
 ### 5. Privacy by Architecture
-Lunaria operates 100% locally on both platforms and can be audited independently from every release build:
+Lunaria operates 100% locally across Windows and all three Android editions (`:app`, `:app-modern`, `:app-legacy`), and can be audited independently from every release build:
 
 ```bash
-# Android: verify zero INTERNET / ACCESS_NETWORK_STATE permissions in compiled APK
+# Android: verify zero INTERNET / ACCESS_NETWORK_STATE permissions in any compiled APK
 aapt2 dump permissions app/build/outputs/apk/release/app-arm64-v8a-release.apk
+aapt2 dump permissions app-modern/build/outputs/apk/release/app-modern-arm64-v8a-release.apk
+aapt2 dump permissions app-legacy/build/outputs/apk/release/app-legacy-armeabi-v7a-release.apk
 ```
 
 ```powershell
@@ -123,23 +139,25 @@ cargo tree --workspace --edges normal | Select-String -Pattern "reqwest|hyper|to
 
 | Directory | Scope | Details |
 | :--- | :--- | :--- |
-| [`app/`](app), [`core/`](core), [`feature/`](feature) | **Android App** (`com.lunaria.music`) | 12-module Jetpack Compose Material 3 Expressive + Media3 player |
+| [`app/`](app), [`app-modern/`](app-modern), [`app-legacy/`](app-legacy), [`core/`](core), [`feature/`](feature) | **Android Apps** (`com.lunaria.music*`) | 14-module workspace serving **Lunaria** (`:app`), **Lunaria Eclipse** (`:app-modern`), and **Lunaria Classic** (`:app-legacy`) |
 | [`desktop/`](desktop/README.md) | **Windows Desktop** (`lunaria-desktop`) | 8-crate Pure Rust (`edition = "2024"`) + Slint `1.19.1` + WASAPI workspace |
 | [`website/`](website/package.json) | **Web Overview** (`lunarias.vercel.app`) | Bilingual (`EN`/`ID`) Next.js `16.4` + React `19` + Tailwind `4` landing page |
 | [`docs/`](docs/WINDOWS_BLUEPRINT.md) | **Docs & Brand** | Desktop architecture blueprint, screenshots, and Discord PNG assets |
 
 <details>
-<summary>Android 12-Module & Desktop Workspace Breakdown</summary>
+<summary>Android 14-Module & Desktop Workspace Breakdown</summary>
 
 | Android Module | Responsibility |
 | :--- | :--- |
-| `:app` | Adaptive shell (`LunariaApp`), Navigation, Glance widget, Android Auto entry |
-| `:core:model` | Pure Kotlin domain models, ReplayGain math, AutoEQ/LRC/M3U/CUE parsers, Smart Playlist rules |
-| `:core:designsystem` | Bundled JetBrains Mono typography, `MaterialExpressiveTheme`, HCT color extraction, icons |
-| `:core:database` | Room database (`lunaria.db`, `v3`), DAOs, DataStore (`lunaria_prefs`) & persisted queue |
-| `:core:media-scanner` | MediaStore scanner/observer, header & ReplayGain parser, in-file tag writer, lyrics loader |
-| `:core:audio-engine` | `LunariaPlaybackService`, `LunariaAudioProcessorChain`, `LunariaDspAudioProcessor`, RBJ DSP, crossfade, USB DAC routing |
-| `:feature:*` | `home`, `library`, `player`, `search`, `equalizer`, `settings` UI screens & view models |
+| `:app` | **Lunaria** (`com.lunaria.music`, `minSdk = 26`): Adaptive Material 3 Expressive shell, Glance widget, Android Auto entry |
+| `:app-modern` | **Lunaria Eclipse** (`com.lunaria.music.eclipse`, `minSdk = 24`): Bespoke Dark Glass player on pure Compose Foundation (zero Material 3) + TWS/LDAC Auto-EQ UI |
+| `:app-legacy` | **Lunaria Classic** (`com.lunaria.music.legacy`, `minSdk = 23`): Ultra-lightweight XML Views (`RecyclerView` + `ViewBinding`) + `RGB_565` low-RAM artwork loader |
+| `:core:model` | Pure Kotlin domain models, ReplayGain math, AutoEQ/LRC/M3U/CUE parsers, Smart Playlist rules, `DeviceEqProfile` |
+| `:core:designsystem` | Bundled JetBrains Mono typography, `MaterialExpressiveTheme`, HCT color extraction, icons (used by `:app`) |
+| `:core:database` | Room database (`lunaria.db`, `v3`), DAOs, DataStore (`lunaria_prefs`), persisted queue & per-device Auto-EQ profiles (`minSdk = 23`) |
+| `:core:media-scanner` | MediaStore scanner/observer, header & ReplayGain parser, in-file tag writer, lyrics loader (`minSdk = 23`) |
+| `:core:audio-engine` | `LunariaPlaybackService`, `LunariaAudioProcessorChain`, `LunariaDspAudioProcessor`, 32-bit float AudioTrack/LDAC output, per-device Auto-EQ switching (`minSdk = 23`) |
+| `:feature:*` | `home`, `library`, `player`, `search`, `equalizer`, `settings` UI screens & view models (used by `:app`) |
 
 | Desktop Crate (`desktop/`) | Responsibility |
 | :--- | :--- |
@@ -158,7 +176,7 @@ cargo tree --workspace --edges normal | Select-String -Pattern "reqwest|hyper|to
 
 ## Tech Stack
 
-- **Android:** `minSdk = 26`, `compileSdk = 37`, `targetSdk = 36` · AGP `9.1.1` · Gradle `9.3.1` · Kotlin `2.4.21` · Jetpack Compose (`BOM 2026.11.01`, Material 3 `1.5.0`, Adaptive `1.2.0`) · Media3 `1.11.1` · NextLib FFmpeg `1.11.1-0.19.0` · Room `2.8.5` · Hilt `2.60.1` · Coil `3.4.0` · Glance `1.2.0`
+- **Android:** `minSdk = 26` (`:app`), `24` (`:app-modern`), `23` (`:app-legacy` & shared `:core:*`), `compileSdk = 37`, `targetSdk = 36` · AGP `9.1.1` · Gradle `9.3.1` · Kotlin `2.4.21` · Jetpack Compose (`BOM 2026.11.01`, Material 3 `1.5.0`, Adaptive `1.2.0`) · Media3 `1.11.1` · NextLib FFmpeg `1.11.1-0.19.0` · Room `2.8.5` · Hilt `2.60.1` · Coil `3.4.0` · Glance `1.2.0` · DataStore `1.2.1`
 - **Windows Desktop:** Rust (`edition = "2024"`, MSRV `1.99`) · Slint `1.19.1` (`FemtoVG` + `Software` fallback) · `wasapi` + `windows` Win32/WinRT · `symphonia` · `rubato` · `rusqlite` (`bundled`) · `lofty` · `mcu-material-color` · NSIS installer
 - **Website:** Next.js `16.4` · React `19` · TypeScript `5.8` · Tailwind CSS `4` · `@phosphor-icons/react`
 
@@ -171,11 +189,11 @@ cargo tree --workspace --edges normal | Select-String -Pattern "reqwest|hyper|to
 # Debug build & unit tests
 ./gradlew assembleDebug testDebugUnitTest :core:model:test
 
-# Signed split + universal release APKs (requires local keystore.properties or LUNARIA_KEYSTORE_* env vars)
-./gradlew assembleRelease
+# Signed split + universal release APKs for all three Android editions (requires keystore.properties or LUNARIA_KEYSTORE_* env vars)
+./gradlew :app:assembleRelease :app-modern:assembleRelease :app-legacy:assembleRelease
 
-# Signed Play Store App Bundle
-./gradlew bundleRelease
+# Signed Play Store App Bundle (Lunaria)
+./gradlew :app:bundleRelease
 ```
 
 Copy [`keystore.properties.example`](keystore.properties.example) to `keystore.properties` (gitignored) for local release signing, or configure `LUNARIA_KEYSTORE_BASE64`, `LUNARIA_KEYSTORE_PASSWORD`, `LUNARIA_KEY_ALIAS`, and `LUNARIA_KEY_PASSWORD` for automated GitHub Actions builds via [`.github/workflows/release.yml`](.github/workflows/release.yml) (`v*` tags).

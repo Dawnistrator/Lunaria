@@ -25,6 +25,16 @@ export interface FaqEntry {
   answer: string;
 }
 
+export interface AndroidEditionCopy {
+  id: "standard" | "eclipse" | "classic";
+  name: string;
+  badge: string;
+  iconColorLabel: string;
+  packageId: string;
+  gradleCmd: string;
+  summary: string;
+}
+
 const en = {
   skipToContent: "Skip to main content",
   nav: {
@@ -51,7 +61,7 @@ const en = {
       "An offline Android player for FLAC, WAV, ALAC, and MP3 libraries with a 32-bit float DSP chain, USB DAC bit-perfect output, and zero network permissions.",
     primaryCta: "Download Lunaria v1.0.0",
     secondaryCta: "View source on GitHub",
-    proofLine: "Android 8.0+ · Windows 10/11 · 0 network access · GPL-3.0 open source",
+    proofLine: "Android 6.0+ (3 editions) · Windows 10/11 · 0 network access · GPL-3.0 open source",
     heroImageAlt: "Lunaria Now Playing screen playing Paradise by Coldplay with album cover colors and seekbar",
   },
   signal: {
@@ -75,7 +85,7 @@ const en = {
             step: "02",
             label: "Decoder",
             spec: "MediaCodec / NextLib FFmpeg 1.11.1",
-            detail: "Uses platform hardware decoders when available and bundles NextLib FFmpeg so FLAC, ALAC, APE, WavPack, and WMA play smoothly down to Android 8.0.",
+            detail: "Uses platform hardware decoders when available and bundles NextLib FFmpeg so FLAC, ALAC, APE, WavPack, and WMA play smoothly down to Android 6.0.",
           },
           {
             id: "processor",
@@ -88,8 +98,8 @@ const en = {
             id: "output",
             step: "04",
             label: "AudioTrack output",
-            spec: "PCM_FLOAT · Speed-aware crossfade",
-            detail: "Hands float samples to Android AudioTrack for speaker, wired headset, Bluetooth, or USB DAC output with equal-power crossfade between tracks.",
+            spec: "PCM_FLOAT · TWS Auto-EQ · Crossfade",
+            detail: "Outputs true 32-bit float PCM through AudioTrack for 24-bit Bluetooth LDAC headroom, wired headsets, speakers, and USB DACs, with per-device Bluetooth Auto-EQ switching and equal-power crossfade.",
           },
         ] as SignalStage[],
       },
@@ -195,8 +205,8 @@ const en = {
         detail: "Includes MediaLibraryService browsing for cars plus a Jetpack Glance widget synced to active playback state.",
       },
       {
-        title: "Material 3 Expressive & Adaptive UI",
-        detail: "Built with Jetpack Compose Material 3 1.5.0 supporting responsive panes for phones, foldables, and tablets.",
+        title: "Three Android Editions & TWS Auto-EQ",
+        detail: "Choose Lunaria (Material 3 Expressive, Android 8.0+), Lunaria Eclipse (Dark Glass on Compose Foundation with zero Material 3 and per-device Bluetooth LDAC Auto-EQ, Android 7.0+), or Lunaria Classic (lightweight XML Views, Android 6.0+).",
       },
     ],
   },
@@ -206,12 +216,12 @@ const en = {
   privacy: {
     sectionLabel: "Privacy by architecture",
     heading: "Zero network permissions in debug and release builds.",
-    body: "Lunaria declares neither INTERNET nor ACCESS_NETWORK_STATE in AndroidManifest.xml, and Lunaria for Windows compiles with zero HTTP dependencies. There are no analytics SDKs, no crash reporters, no account prompts, and no telemetry endpoints anywhere in the codebase.",
+    body: "All three Android editions of Lunaria (Standard, Eclipse, and Classic) declare neither INTERNET nor ACCESS_NETWORK_STATE in AndroidManifest.xml, and Lunaria for Windows compiles with zero HTTP dependencies. There are no analytics SDKs, no crash reporters, no account prompts, and no telemetry endpoints anywhere in the codebase.",
     verifyLabel: "Verify any release APK yourself with Android Build Tools:",
     verifyCommand: "aapt2 dump permissions Lunaria-v1.0.0-arm64-v8a.apk",
     copyCmd: "Copy command",
     copiedCmd: "Command copied",
-    copyFailed: "Clipboard blocked — copy manually",
+    copyFailed: "Clipboard blocked, copy manually",
     policyLink: "Read full privacy notes",
     checklistTitle: "Verified zero-network architecture",
     checklist: [
@@ -223,15 +233,17 @@ const en = {
   download: {
     sectionLabel: "Signed GitHub releases",
     heading: "Download Lunaria for Android.",
-    lead: "Every APK is signed with the Dawn Studio release key, scanned by aapt2 to confirm zero network permissions, and paired with SHA-256 checksums.",
+    lead: "Pick your preferred Android edition first, then download the APK signed with the Dawn Studio release key, verified by aapt2 for zero network permissions, and paired with SHA-256 checksums.",
     checkLatest: "Check latest release",
     checkingLatest: "Checking GitHub...",
     sourceLive: "Synced with GitHub Releases",
     sourceFallback: "Showing bundled v1.0.0 release record",
-    retryHint: "Could not reach GitHub API right now. Cached v1.0.0 release assets remain ready below.",
-    archLabel: "Choose APK build",
+    retryHint: "Could not reach GitHub API right now. Cached release assets remain ready below.",
+    editionsLabel: "Step 1: Choose Android edition",
+    sideBySideNote: "All three editions share the same offline 32-bit float engine and have distinct package IDs, so you can install them side by side without conflict.",
+    archLabel: "Step 2: Choose APK architecture",
     recommendedBadge: "Recommended",
-    downloadApk: "Download APK",
+    downloadApk: "Download",
     viewAllReleases: "View release notes on GitHub",
     fileNameLabel: "Filename",
     sizeLabel: "Size",
@@ -239,9 +251,43 @@ const en = {
     shaLabel: "SHA-256 checksum",
     copySha: "Copy SHA-256",
     copiedSha: "SHA-256 copied",
-    copyFailed: "Clipboard blocked — copy manually",
+    copyFailed: "Clipboard blocked, copy manually",
     loadingState: "Loading release metadata from Dawnistrator/Lunaria...",
     emptyState: "No matching APK assets were returned for this release yet.",
+    pendingReleaseHeading: "Next GitHub release pending for this edition",
+    pendingReleaseBody: "Pre-built signed APKs for this edition publish with the upcoming unified GitHub Release tag. You can check GitHub Releases or compile it directly from source right now.",
+    buildLocallyLabel: "Build from source",
+    copyBuildCmd: "Copy command",
+    copiedBuildCmd: "Command copied",
+    editions: [
+      {
+        id: "standard",
+        name: "Lunaria",
+        badge: "Android 8.0+ · Full featured",
+        iconColorLabel: "Lunar Indigo",
+        packageId: "com.lunaria.music",
+        gradleCmd: "./gradlew :app:assembleRelease",
+        summary: "Material 3 Expressive interface with Glance home widget, Android Auto, In-File Tag Editor, and Virtual CUE splitting.",
+      },
+      {
+        id: "eclipse",
+        name: "Lunaria Eclipse",
+        badge: "Android 7.0+ · Dark Glass",
+        iconColorLabel: "Pure Black",
+        packageId: "com.lunaria.music.eclipse",
+        gradleCmd: "./gradlew :app-modern:assembleRelease",
+        summary: "Bespoke dark glass UI on pure Compose Foundation (zero Material 3), gesture player, 10-band Bode DSP, and per-device TWS/LDAC Auto-EQ.",
+      },
+      {
+        id: "classic",
+        name: "Lunaria Classic",
+        badge: "Android 6.0+ · Ultra-light",
+        iconColorLabel: "Moonlight Silver",
+        packageId: "com.lunaria.music.legacy",
+        gradleCmd: "./gradlew :app-legacy:assembleRelease",
+        summary: "Minimalist native XML Views (RecyclerView), fast folder and song browsing, and low-RAM RGB_565 artwork caching for older phones and DAPs.",
+      },
+    ] as AndroidEditionCopy[],
     windows: {
       heading: "Lunaria for Windows (x64)",
       badge: "Desktop · Rust + Slint + WASAPI",
@@ -259,24 +305,29 @@ const en = {
     heading: "Technical details before you install.",
     items: [
       {
+        question: "What is the difference between Lunaria, Lunaria Eclipse, and Lunaria Classic?",
+        answer:
+          "Lunaria (Lunar Indigo blue icon, Android 8.0+) offers the full Material 3 Expressive feature set including Glance widget, Android Auto, Tag Editor, and CUE splitting. Lunaria Eclipse (Pure Black icon, Android 7.0+) uses a custom dark glass interface built on pure Compose Foundation with zero Material 3 plus per-device Bluetooth TWS/LDAC Auto-EQ. Lunaria Classic (Moonlight Silver icon, Android 6.0+) uses lightweight native XML Views for older phones and DAPs. All three share the same offline 32-bit float engine and install side by side.",
+      },
+      {
         question: "Which APK file should I download for my phone?",
         answer:
-          "Download arm64-v8a for almost every Android phone released in the last eight years (the smallest APK download). Choose universal if you are unsure of your CPU architecture, armeabi-v7a for older 32-bit ARM devices, or x86_64 / x86 for emulators and ChromeOS.",
+          "Download arm64-v8a for almost every 64-bit Android phone released in the last eight years (the smallest APK download). For older 32-bit Android 6.0+ phones or DAPs running Lunaria Classic, pick armeabi-v7a. Choose universal if you are unsure of your CPU architecture.",
       },
       {
         question: "Does Lunaria really use zero internet permissions?",
         answer:
-          "Yes. Both debug and release Android manifests omit INTERNET and explicitly strip ACCESS_NETWORK_STATE via manifest merger rules, and Lunaria for Windows compiles with zero HTTP/TLS crates. You can verify compiled APKs locally with aapt2 dump permissions before installing.",
+          "Yes. Debug and release manifests across all three Android editions omit INTERNET and explicitly strip ACCESS_NETWORK_STATE via manifest merger rules, and Lunaria for Windows compiles with zero HTTP/TLS crates. You can verify compiled APKs locally with aapt2 dump permissions before installing.",
       },
       {
         question: "Which audio formats work on older Android versions?",
         answer:
-          "Alongside Android platform codecs, Lunaria bundles NextLib FFmpeg 1.11.1-0.19.0 so lossless FLAC, ALAC, APE, WavPack, WMA, AAC, and MP3 files decode cleanly all the way down to Android 8.0 Oreo (API 26).",
+          "Alongside Android platform codecs, Lunaria bundles NextLib FFmpeg 1.11.1-0.19.0 so lossless FLAC, ALAC, APE, WavPack, WMA, AAC, and MP3 files decode cleanly down to Android 6.0 Marshmallow (API 23) with Lunaria Classic, Android 7.0 with Eclipse, and Android 8.0 with Lunaria.",
       },
       {
         question: "What is the difference between DSP 32-bit Float and Purist Bit-Perfect mode?",
         answer:
-          "DSP 32-bit Float processes audio inside a custom Media3 AudioProcessorChain in floating-point headroom so 10-band EQ, AutoEQ, ReplayGain, L/R balance, mono, playback speed, and crossfade work together cleanly. Purist Bit-Perfect bypasses software EQ and requests Direct PCM (Android 13+) or Bit-Perfect USB DAC output (Android 14+).",
+          "DSP 32-bit Float processes audio inside a custom Media3 AudioProcessorChain in floating-point headroom and outputs true 32-bit float PCM through AudioTrack so 10-band EQ, AutoEQ, Bluetooth LDAC headroom, ReplayGain, L/R balance, mono, playback speed, and crossfade work together cleanly. Purist Bit-Perfect bypasses software EQ and requests Direct PCM (Android 13+) or Bit-Perfect USB DAC output (Android 14+).",
       },
       {
         question: "Does Playback Speed work together with the 32-bit Float Equalizer?",
@@ -291,7 +342,7 @@ const en = {
       {
         question: "Is Lunaria free to inspect and build from source?",
         answer:
-          "Yes. Lunaria is released under the GNU GPL-3.0 license, with full source code for both Android (12 Gradle modules) and Windows Desktop (desktop/) available at Dawnistrator/Lunaria on GitHub.",
+          "Yes. Lunaria is released under the GNU GPL-3.0 license, with full source code for Android (14 Gradle modules covering Lunaria, Eclipse, and Classic) and Windows Desktop (desktop/) available at Dawnistrator/Lunaria on GitHub.",
       },
     ] as FaqEntry[],
   },
@@ -315,7 +366,7 @@ const en = {
     sections: [
       {
         heading: "1. Zero Network Access",
-        body: "Lunaria on Android does not declare the android.permission.INTERNET permission and explicitly removes android.permission.ACCESS_NETWORK_STATE in AndroidManifest.xml. Lunaria for Windows compiles with zero HTTP, TLS, or socket client dependencies (verified with cargo tree --workspace). Neither app can open sockets, transmit analytics, load remote album artwork, or contact external servers.",
+        body: "All three Android editions of Lunaria (Standard, Eclipse, and Classic) omit android.permission.INTERNET and explicitly remove android.permission.ACCESS_NETWORK_STATE in AndroidManifest.xml. Lunaria for Windows compiles with zero HTTP, TLS, or socket client dependencies (verified with cargo tree --workspace). None of the apps can open sockets, transmit analytics, load remote album artwork, or contact external servers.",
       },
       {
         heading: "2. Local Data Storage Only",
@@ -367,7 +418,7 @@ const id: Copy = {
       "Pemutar musik Android offline untuk koleksi FLAC, WAV, ALAC, dan MP3 dengan mesin DSP 32-bit float, output USB DAC bit-perfect, serta nol izin internet.",
     primaryCta: "Unduh Lunaria v1.0.0",
     secondaryCta: "Lihat kode di GitHub",
-    proofLine: "Android 8.0+ · Windows 10/11 · 0 akses jaringan · Lisensi GPL-3.0",
+    proofLine: "Android 6.0+ (3 edisi) · Windows 10/11 · 0 akses jaringan · Lisensi GPL-3.0",
     heroImageAlt: "Tampilan layar Now Playing Lunaria memutar lagu Paradise dari Coldplay dengan warna dinamis sampul album",
   },
   signal: {
@@ -391,7 +442,7 @@ const id: Copy = {
             step: "02",
             label: "Decoder",
             spec: "MediaCodec / NextLib FFmpeg 1.11.1",
-            detail: "Memakai decoder perangkat keras saat tersedia serta NextLib FFmpeg bawaan agar FLAC, ALAC, APE, WavPack, dan WMA diputar mulus hingga Android 8.0.",
+            detail: "Memakai decoder perangkat keras saat tersedia serta NextLib FFmpeg bawaan agar FLAC, ALAC, APE, WavPack, dan WMA diputar mulus hingga Android 6.0.",
           },
           {
             id: "processor",
@@ -404,8 +455,8 @@ const id: Copy = {
             id: "output",
             step: "04",
             label: "Output AudioTrack",
-            spec: "PCM_FLOAT · Crossfade adaptif",
-            detail: "Mengirim sampel float langsung ke AudioTrack untuk speaker, earphone kabel, Bluetooth, atau USB DAC dengan crossfade equal-power yang menyesuaikan kecepatan putar.",
+            spec: "PCM_FLOAT · TWS Auto-EQ · Crossfade",
+            detail: "Mengirim sampel float 32-bit asli ke AudioTrack untuk menjaga headroom Bluetooth LDAC 24-bit, earphone kabel, speaker, serta USB DAC lengkap dengan profil Auto-EQ per perangkat Bluetooth dan crossfade equal-power.",
           },
         ] as SignalStage[],
       },
@@ -511,8 +562,8 @@ const id: Copy = {
         detail: "Mendukung browsing MediaLibraryService di Android Auto serta widget Jetpack Glance yang tersinkronisasi dengan pemutaran aktif.",
       },
       {
-        title: "Material 3 Expressive & Layar Adaptif",
-        detail: "Dibangun dengan Jetpack Compose Material 3 1.5.0 dan tata letak responsif untuk ponsel, layar lipat, maupun tablet.",
+        title: "Tiga Edisi Android & TWS Auto-EQ",
+        detail: "Tersedia dalam tiga edisi: Lunaria (Material 3 Expressive, Android 8.0+), Lunaria Eclipse (Dark Glass murni Compose Foundation tanpa Material 3 dengan Bluetooth LDAC Auto-EQ per perangkat, Android 7.0+), dan Lunaria Classic (XML Views ringan, Android 6.0+).",
       },
     ],
   },
@@ -522,12 +573,12 @@ const id: Copy = {
   privacy: {
     sectionLabel: "Privasi lewat arsitektur",
     heading: "Nol izin jaringan pada build debug maupun release.",
-    body: "Lunaria Android tidak mendeklarasikan izin INTERNET dan menghapus ACCESS_NETWORK_STATE secara eksplisit di AndroidManifest.xml, serta Lunaria untuk Windows dikompilasi tanpa pustaka HTTP apa pun. Tidak ada SDK analitik, pelapor crash, akun login, atau koneksi keluar di seluruh kode aplikasi.",
+    body: "Ketiga edisi Lunaria Android (Standard, Eclipse, dan Classic) tidak mendeklarasikan izin INTERNET dan menghapus ACCESS_NETWORK_STATE secara eksplisit di AndroidManifest.xml, sementara Lunaria untuk Windows dikompilasi tanpa pustaka HTTP apa pun. Tidak ada SDK analitik, pelapor crash, akun login, atau koneksi keluar di seluruh kode aplikasi.",
     verifyLabel: "Verifikasi APK rilis mana pun memakai Android Build Tools:",
     verifyCommand: "aapt2 dump permissions Lunaria-v1.0.0-arm64-v8a.apk",
     copyCmd: "Salin perintah",
     copiedCmd: "Perintah disalin",
-    copyFailed: "Clipboard diblokir — salin manual",
+    copyFailed: "Clipboard diblokir, salin manual",
     policyLink: "Baca catatan privasi lengkap",
     checklistTitle: "Arsitektur nol jaringan terverifikasi",
     checklist: [
@@ -539,15 +590,17 @@ const id: Copy = {
   download: {
     sectionLabel: "Rilis GitHub bertanda tangan",
     heading: "Unduh Lunaria untuk Android.",
-    lead: "Setiap APK ditandatangani dengan kunci rilis Dawn Studio, diperiksa menggunakan aapt2 untuk memastikan nol izin internet, dan disertai checksum SHA-256.",
+    lead: "Pilih edisi Android yang sesuai dengan perangkat Anda terlebih dahulu, lalu unduh APK bertanda tangan resmi Dawn Studio yang sudah diperiksa aapt2 untuk nol izin internet serta dilengkapi checksum SHA-256.",
     checkLatest: "Periksa rilis terbaru",
     checkingLatest: "Memeriksa GitHub...",
     sourceLive: "Tersinkronisasi dengan GitHub Releases",
     sourceFallback: "Menampilkan arsip data rilis v1.0.0",
-    retryHint: "API GitHub belum bisa dijangkau saat ini. Asset rilis v1.0.0 tetap siap diunduh di bawah.",
-    archLabel: "Pilih arsitektur APK",
+    retryHint: "API GitHub belum bisa dijangkau saat ini. Asset rilis tersimpan tetap siap diunduh di bawah.",
+    editionsLabel: "Langkah 1: Pilih edisi Android",
+    sideBySideNote: "Ketiga edisi memakai mesin audio 32-bit float offline yang sama dengan package ID berbeda, sehingga dapat dipasang berdampingan di satu ponsel tanpa bentrok.",
+    archLabel: "Langkah 2: Pilih arsitektur APK",
     recommendedBadge: "Disarankan",
-    downloadApk: "Unduh APK",
+    downloadApk: "Unduh",
     viewAllReleases: "Lihat catatan rilis di GitHub",
     fileNameLabel: "Nama file",
     sizeLabel: "Ukuran",
@@ -555,9 +608,43 @@ const id: Copy = {
     shaLabel: "Checksum SHA-256",
     copySha: "Salin SHA-256",
     copiedSha: "SHA-256 disalin",
-    copyFailed: "Clipboard diblokir — salin manual",
+    copyFailed: "Clipboard diblokir, salin manual",
     loadingState: "Memuat metadata rilis terbaru dari Dawnistrator/Lunaria...",
     emptyState: "Belum ada asset APK yang tersedia untuk rilis ini.",
+    pendingReleaseHeading: "Menunggu rilis GitHub berikutnya untuk edisi ini",
+    pendingReleaseBody: "Paket APK resmi untuk edisi ini diterbitkan bersamaan dengan tag GitHub Release berikutnya. Anda dapat memeriksa halaman GitHub Releases atau mengkompilasi langsung dari kode sumber sekarang.",
+    buildLocallyLabel: "Kompilasi dari sumber",
+    copyBuildCmd: "Salin perintah",
+    copiedBuildCmd: "Perintah disalin",
+    editions: [
+      {
+        id: "standard",
+        name: "Lunaria",
+        badge: "Android 8.0+ · Fitur lengkap",
+        iconColorLabel: "Lunar Indigo",
+        packageId: "com.lunaria.music",
+        gradleCmd: "./gradlew :app:assembleRelease",
+        summary: "Antarmuka Material 3 Expressive dengan widget Glance, Android Auto, Editor Tag dalam file, dan pemecah sheet CUE virtual.",
+      },
+      {
+        id: "eclipse",
+        name: "Lunaria Eclipse",
+        badge: "Android 7.0+ · Dark Glass",
+        iconColorLabel: "Pure Black",
+        packageId: "com.lunaria.music.eclipse",
+        gradleCmd: "./gradlew :app-modern:assembleRelease",
+        summary: "Antarmuka dark glass kustom berbasis Compose Foundation (tanpa Material 3), pemutar gestur, DSP 10-band Bode, dan Auto-EQ per perangkat TWS/LDAC.",
+      },
+      {
+        id: "classic",
+        name: "Lunaria Classic",
+        badge: "Android 6.0+ · Super ringan",
+        iconColorLabel: "Moonlight Silver",
+        packageId: "com.lunaria.music.legacy",
+        gradleCmd: "./gradlew :app-legacy:assembleRelease",
+        summary: "Tampilan XML Views minimalis (RecyclerView), navigasi folder serta lagu yang cepat, dan cache sampul RGB_565 hemat RAM untuk ponsel lawas maupun DAP.",
+      },
+    ] as AndroidEditionCopy[],
     windows: {
       heading: "Lunaria untuk Windows (x64)",
       badge: "Desktop · Rust + Slint + WASAPI",
@@ -575,24 +662,29 @@ const id: Copy = {
     heading: "Detail teknis sebelum Anda memasang.",
     items: [
       {
+        question: "Apa perbedaan Lunaria, Lunaria Eclipse, dan Lunaria Classic?",
+        answer:
+          "Lunaria (ikon biru Lunar Indigo, Android 8.0+) menghadirkan fitur penuh Material 3 Expressive seperti widget Glance, Android Auto, Editor Tag, dan Virtual CUE. Lunaria Eclipse (ikon hitam pekat, Android 7.0+) memakai antarmuka dark glass berbasis Compose Foundation tanpa Material 3 serta profil Auto-EQ otomatis per perangkat Bluetooth TWS/LDAC. Lunaria Classic (ikon perak terang, Android 6.0+) memakai XML Views super ringan untuk ponsel lama dan DAP. Ketiganya memakai mesin audio 32-bit float yang sama dan dapat dipasang berdampingan.",
+      },
+      {
         question: "File APK mana yang sebaiknya saya unduh untuk ponsel saya?",
         answer:
-          "Pilih arm64-v8a untuk hampir semua ponsel Android modern keluaran delapan tahun terakhir (ukuran file APK paling ringkas). Pilih universal jika ragu soal arsitektur CPU, armeabi-v7a untuk perangkat ARM 32-bit lama, atau x86_64 / x86 untuk emulator dan ChromeOS.",
+          "Pilih arm64-v8a untuk hampir semua ponsel Android 64-bit keluaran delapan tahun terakhir (ukuran file APK paling ringkas). Untuk ponsel 32-bit Android 6.0+ atau DAP yang memakai Lunaria Classic, pilih armeabi-v7a. Pilih universal jika belum yakin dengan arsitektur CPU perangkat Anda.",
       },
       {
         question: "Apakah Lunaria benar-benar tidak memiliki izin akses internet?",
         answer:
-          "Ya. Manifest debug maupun release Android tidak meminta INTERNET dan secara eksplisit menghapus ACCESS_NETWORK_STATE, sementara Lunaria untuk Windows dikompilasi tanpa pustaka jaringan. Anda dapat membuktikannya langsung pada file APK memakai perintah aapt2 dump permissions.",
+          "Ya. Manifest debug maupun release di ketiga edisi Android tidak meminta INTERNET dan secara eksplisit menghapus ACCESS_NETWORK_STATE, sementara Lunaria untuk Windows dikompilasi tanpa pustaka jaringan. Anda dapat membuktikannya langsung pada file APK memakai perintah aapt2 dump permissions.",
       },
       {
         question: "Format audio apa saja yang didukung pada Android versi lama?",
         answer:
-          "Selain codec bawaan Android, Lunaria menyertakan NextLib FFmpeg 1.11.1-0.19.0 sehingga format lossless FLAC, ALAC, APE, WavPack, WMA, AAC, hingga MP3 dapat diputar mulus sejak Android 8.0 Oreo (API 26).",
+          "Selain codec bawaan Android, Lunaria menyertakan NextLib FFmpeg 1.11.1-0.19.0 sehingga format lossless FLAC, ALAC, APE, WavPack, WMA, AAC, hingga MP3 dapat diputar mulus hingga Android 6.0 Marshmallow (API 23) pada Lunaria Classic, Android 7.0 pada Eclipse, dan Android 8.0 pada Lunaria.",
       },
       {
         question: "Apa perbedaan mode DSP 32-bit Float dan Purist Bit-Perfect?",
         answer:
-          "Mode DSP 32-bit Float memproses suara di dalam AudioProcessorChain 32-bit float agar Equalizer 10-band, AutoEQ, ReplayGain, L/R balance, mono, playback speed, dan crossfade berjalan bersamaan. Mode Purist Bit-Perfect melewati EQ software untuk meminta rute Direct PCM (Android 13+) atau Bit-Perfect USB DAC (Android 14+).",
+          "Mode DSP 32-bit Float memproses suara di dalam AudioProcessorChain 32-bit float dan mengirim PCM_FLOAT 32-bit asli ke AudioTrack agar Equalizer 10-band, AutoEQ, headroom Bluetooth LDAC, ReplayGain, L/R balance, mono, playback speed, dan crossfade berjalan bersamaan. Mode Purist Bit-Perfect melewati EQ software untuk meminta rute Direct PCM (Android 13+) atau Bit-Perfect USB DAC (Android 14+).",
       },
       {
         question: "Apakah Playback Speed tetap berfungsi saat Equalizer 32-bit Float aktif?",
@@ -607,7 +699,7 @@ const id: Copy = {
       {
         question: "Apakah Lunaria gratis dan terbuka kode sumbernya?",
         answer:
-          "Ya. Lunaria dirilis di bawah lisensi GNU GPL-3.0 dengan seluruh kode sumber Android (12 modul Gradle) dan Windows Desktop (desktop/) tersedia terbuka di repositori GitHub Dawnistrator/Lunaria.",
+          "Ya. Lunaria dirilis di bawah lisensi GNU GPL-3.0 dengan seluruh kode sumber Android (14 modul Gradle mencakup Lunaria, Eclipse, dan Classic) serta Windows Desktop (desktop/) tersedia terbuka di repositori GitHub Dawnistrator/Lunaria.",
       },
     ] as FaqEntry[],
   },
@@ -631,7 +723,7 @@ const id: Copy = {
     sections: [
       {
         heading: "1. Nol Akses Jaringan",
-        body: "Lunaria di Android tidak mendeklarasikan izin android.permission.INTERNET dan menghapus android.permission.ACCESS_NETWORK_STATE di AndroidManifest.xml. Lunaria untuk Windows dikompilasi tanpa pustaka klien HTTP, TLS, maupun socket (terverifikasi lewat cargo tree --workspace). Kedua aplikasi tidak dapat membuka koneksi jaringan atau menghubungi server mana pun.",
+        body: "Ketiga edisi Lunaria di Android (Standard, Eclipse, dan Classic) tidak mendeklarasikan izin android.permission.INTERNET dan menghapus android.permission.ACCESS_NETWORK_STATE di AndroidManifest.xml. Lunaria untuk Windows dikompilasi tanpa pustaka klien HTTP, TLS, maupun socket (terverifikasi lewat cargo tree --workspace). Seluruh aplikasi ini tidak dapat membuka koneksi jaringan atau menghubungi server mana pun.",
       },
       {
         heading: "2. Penyimpanan Lokal di Perangkat",

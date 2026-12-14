@@ -5,9 +5,9 @@
 - **Character:** Calm, exact, tactile (audio studio instrumentation rather than generic SaaS).
 - **World:** Dark obsidian slate tinted toward deep studio indigo (`#0D101B`) anchored by Lunaria's native seed color (`#32428A`), paired with a crisp daytime light slate mode (`#F5F7FC`).
 - **Moments:**
-  1. Interactive Audio Signal Path switcher (`DSP 32-bit Float` vs `Purist Bit-Perfect`) detailing each real stage from local file to DAC.
-  2. Live APK & Windows desktop asset selector (`arm64-v8a`, `universal`, `armeabi-v7a`, `x86_64`, `x86`, portable ZIP / NSIS installer) with GitHub Release asset sizes, SHA-256 copy, and `aapt2` zero-permission proof.
-- **Signature:** Concept B Lunaria Monogram (architectural rounded `L` cradling an upper-right crescent moon and pulse dot) from `ic_launcher_foreground.xml` used as the brand mark, favicon, and OG emblem.
+  1. Interactive Audio Signal Path switcher (`DSP 32-bit Float` vs `Purist Bit-Perfect`) detailing each real stage from local file to DAC (including 32-bit float AudioTrack headroom for Bluetooth LDAC and per-device Auto-EQ).
+  2. Two-step 3-edition Android & Windows desktop download center: edition selector (`Lunaria`, `Lunaria Eclipse`, `Lunaria Classic`) with distinct icon colorways, followed by architecture picker (`arm64-v8a`, `universal`, `armeabi-v7a`, `x86_64`, `x86`, portable ZIP / NSIS installer), GitHub Release asset sizes, SHA-256 copy, and `aapt2` zero-permission proof.
+- **Signature:** Concept B Lunaria Monogram (architectural rounded `L` cradling an upper-right crescent moon and pulse dot) rendered in three distinct Android edition finishes: **Lunar Indigo** (`#32428A` / `#F4F6FC`) for Lunaria, **Pure Black** (`#000000` / `#F4F6FC`) for Lunaria Eclipse, and **Moonlight Silver** (`#F2F5FC` / `#161E42`) for Lunaria Classic.
 - **Dials:** `ENERGY 2 (Balanced)` / `RHYTHM 3 (Varied)` / `MOTION 2 (Purposeful transitions & word-by-word tagline reveal)`
 
 ## Color Tokens (WCAG AA Pre-Verified)
