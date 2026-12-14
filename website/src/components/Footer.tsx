@@ -1,10 +1,11 @@
 "use client";
 
-import React from "react";
-import Link from "next/link";
+import React, { useMemo } from "react";
 import { ArrowDown } from "@phosphor-icons/react";
-import { LunariaMark } from "@/components/LunariaMark";
 import { useAppPreferences } from "@/components/Providers";
+import HalftoneWordmarkFooter, {
+  type FooterColumn,
+} from "@/components/ui/halftone-wordmark-footer";
 import {
   GITHUB_ISSUES_URL,
   GITHUB_LICENSE_URL,
@@ -18,83 +19,91 @@ interface FooterProps {
 }
 
 export function Footer({ latestTag = "v1.1.0", hideFinalCta = false }: FooterProps) {
-  const { copy } = useAppPreferences();
+  const { theme, copy } = useAppPreferences();
   const ctaLabel = copy.footer.ctaButton.replace(/v\d+\.\d+\.\d+/, latestTag);
 
-  return (
-    <footer
-      className="px-4 pt-12 pb-[max(3rem,env(safe-area-inset-bottom,0px))] sm:px-6 md:pt-16 md:pb-[max(4rem,env(safe-area-inset-bottom,0px))]"
-      style={{ borderTop: "1px solid var(--hairline)" }}
-    >
-      <div className="mx-auto max-w-6xl">
-        {!hideFinalCta && (
-          <div className="lunaria-card mb-10 flex flex-col items-start justify-between gap-5 rounded-2xl p-5 sm:mb-12 sm:p-8 md:flex-row md:items-center">
-            <h2 className="heading-4 max-w-[520px] text-[var(--text-primary)]">
-              {copy.footer.ctaHeading}
-            </h2>
-            <a
-              href="#download"
-              className="btn-primary button-md inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-center no-underline md:w-auto"
-            >
-              <span>{ctaLabel}</span>
-              <ArrowDown size={18} aria-hidden="true" />
-            </a>
-          </div>
-        )}
+  const columns = useMemo<FooterColumn[]>(
+    () => [
+      {
+        title: copy.footer.columns.product,
+        links: [
+          { label: copy.nav.signalPath, href: "/#signal-path" },
+          { label: copy.nav.features, href: "/#capabilities" },
+          { label: copy.nav.download, href: "/#download" },
+          { label: copy.nav.faq, href: "/#faq" },
+        ],
+      },
+      {
+        title: copy.footer.columns.project,
+        links: [
+          { label: copy.footer.links.github, href: GITHUB_REPO_URL, external: true },
+          { label: copy.footer.links.releases, href: GITHUB_RELEASES_URL, external: true },
+          { label: copy.footer.links.issues, href: GITHUB_ISSUES_URL, external: true },
+        ],
+      },
+      {
+        title: copy.footer.columns.trust,
+        links: [
+          { label: copy.footer.links.privacy, href: "/privacy" },
+          { label: copy.footer.links.zeroNetwork, href: "/#privacy" },
+          { label: copy.footer.links.license, href: GITHUB_LICENSE_URL, external: true },
+        ],
+      },
+    ],
+    [copy],
+  );
 
-        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
-          <div className="flex items-start gap-3">
-            <LunariaMark className="mt-0.5 h-6 w-6 shrink-0" />
-            <div className="min-w-0">
-              <div className="title-4 text-[var(--text-primary)]">Lunaria</div>
-              <p className="caption-2 mt-0.5 text-[var(--text-muted)]">
-                {copy.footer.note}
-              </p>
+  const palette = useMemo(
+    () =>
+      theme === "light"
+        ? { background: "#f5f7fc", ink: "#0e1224", warm: "#32428a" }
+        : { background: "#0d101b", ink: "#f4f6fc", warm: "#9ab0ff" },
+    [theme],
+  );
+
+  return (
+    <>
+      {!hideFinalCta && (
+        <section
+          aria-label={copy.footer.ctaHeading}
+          className="px-4 py-12 sm:px-6 md:py-16"
+          style={{ borderTop: "1px solid var(--hairline)" }}
+        >
+          <div className="mx-auto max-w-6xl">
+            <div className="lunaria-card flex flex-col items-start justify-between gap-5 rounded-2xl p-5 sm:p-8 md:flex-row md:items-center">
+              <h2 className="heading-4 max-w-[520px] text-[var(--text-primary)]">
+                {copy.footer.ctaHeading}
+              </h2>
+              <a
+                href="#download"
+                className="btn-primary button-md inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-center no-underline md:w-auto"
+              >
+                <span>{ctaLabel}</span>
+                <ArrowDown size={18} aria-hidden="true" />
+              </a>
             </div>
           </div>
+        </section>
+      )}
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-4">
-            <a
-              href={GITHUB_REPO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="body-5 inline-flex min-h-11 items-center rounded-lg px-2 py-2 text-[var(--text-secondary)] no-underline transition-colors duration-200 hover:text-[var(--accent)]"
-            >
-              {copy.footer.links.github}
-            </a>
-            <a
-              href={GITHUB_RELEASES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="body-5 inline-flex min-h-11 items-center rounded-lg px-2 py-2 text-[var(--text-secondary)] no-underline transition-colors duration-200 hover:text-[var(--accent)]"
-            >
-              {copy.footer.links.releases}
-            </a>
-            <a
-              href={GITHUB_LICENSE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="body-5 inline-flex min-h-11 items-center rounded-lg px-2 py-2 text-[var(--text-secondary)] no-underline transition-colors duration-200 hover:text-[var(--accent)]"
-            >
-              {copy.footer.links.license}
-            </a>
-            <Link
-              href="/privacy"
-              className="body-5 inline-flex min-h-11 items-center rounded-lg px-2 py-2 text-[var(--text-secondary)] no-underline transition-colors duration-200 hover:text-[var(--accent)]"
-            >
-              {copy.footer.links.privacy}
-            </Link>
-            <a
-              href={GITHUB_ISSUES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="body-5 inline-flex min-h-11 items-center rounded-lg px-2 py-2 text-[var(--text-secondary)] no-underline transition-colors duration-200 hover:text-[var(--accent)]"
-            >
-              {copy.footer.links.issues}
-            </a>
-          </div>
-        </div>
-      </div>
-    </footer>
+      <HalftoneWordmarkFooter
+        wordmark="lunaria"
+        label="Lunaria"
+        meta={`Android ${latestTag} · Windows win-v1.0.0 · ${copy.footer.metaSuffix}`}
+        columns={columns}
+        backToTop
+        backToTopLabel={copy.footer.backToTop}
+        palette={palette}
+        fontFamily="inherit"
+        fontWeight={600}
+        monoFamily="var(--font-mono)"
+        dotGap={6}
+        radius={84}
+        crop={0.2}
+        grain={0.45}
+        height="clamp(400px, 44vw, 560px)"
+        className="border-t border-[var(--hairline)]"
+      />
+    </>
   );
 }
