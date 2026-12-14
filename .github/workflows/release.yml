@@ -88,9 +88,9 @@ jobs:
             exit 1
           fi
           printf '%s' "${LUNARIA_KEYSTORE_BASE64}" | tr -d '\r\n' | base64 --decode > "${LUNARIA_KEYSTORE_PATH}"
-          ./gradlew :app:assembleRelease
+          ./gradlew :app:assembleRelease :app-modern:assembleRelease :app-legacy:assembleRelease
 
-      - name: Verify APK signatures & privacy, and stage release assets
+      - name: Verify APK signatures & privacy, and stage curated release assets
         if: steps.check_existing.outputs.skip != 'true'
         env:
           INPUT_TAG: ${{ inputs.tag }}
@@ -101,34 +101,56 @@ jobs:
           AAPT2="${ANDROID_HOME}/build-tools/37.0.0/aapt2"
 
           mkdir -p release-assets
-          shopt -s nullglob
-          apks=(app/build/outputs/apk/release/*.apk)
-          if [ ${#apks[@]} -eq 0 ]; then
-            echo "::error::No release APKs found under app/build/outputs/apk/release/"
-            exit 1
-          fi
 
-          for apk in "${apks[@]}"; do
-            base="$(basename "${apk}")"
-            echo "Verifying ${base}..."
-            "${APKSIGNER}" verify "${apk}"
+          declare -a ASSET_PAIRS=(
+            "app/build/outputs/apk/release/app-arm64-v8a-release.apk|Lunaria-${RELEASE_TAG}-arm64-v8a.apk"
+            "app/build/outputs/apk/release/app-universal-release.apk|Lunaria-${RELEASE_TAG}-universal.apk"
+            "app-modern/build/outputs/apk/release/app-modern-arm64-v8a-release.apk|Lunaria-Eclipse-${RELEASE_TAG}-arm64-v8a.apk"
+            "app-modern/build/outputs/apk/release/app-modern-universal-release.apk|Lunaria-Eclipse-${RELEASE_TAG}-universal.apk"
+            "app-legacy/build/outputs/apk/release/app-legacy-armeabi-v7a-release.apk|Lunaria-Classic-${RELEASE_TAG}-armeabi-v7a.apk"
+            "app-legacy/build/outputs/apk/release/app-legacy-arm64-v8a-release.apk|Lunaria-Classic-${RELEASE_TAG}-arm64-v8a.apk"
+            "app-legacy/build/outputs/apk/release/app-legacy-universal-release.apk|Lunaria-Classic-${RELEASE_TAG}-universal.apk"
+          )
 
-            perms="$("${AAPT2}" dump permissions "${apk}")"
-            echo "${perms}"
-            if echo "${perms}" | grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)'; then
-              echo "::error::Network permission detected in ${base}!"
+          for pair in "${ASSET_PAIRS[@]}"; do
+            src="${pair%%|*}"
+            dest_name="${pair##*|}"
+            if [ ! -f "${src}" ]; then
+              echo "::error::Expected release APK missing: ${src}"
               exit 1
             fi
 
-            abi="${base#app-}"
-            abi="${abi%-release.apk}"
-            if [ "${abi}" = "app-release.apk" ]; then
-              abi="release"
+            echo "Verifying ${dest_name} (${src})..."
+            "${APKSIGNER}" verify "${src}"
+
+            perms="$("${AAPT2}" dump permissions "${src}")"
+            echo "${perms}"
+            if echo "${perms}" | grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)'; then
+              echo "::error::Network permission detected in ${dest_name}!"
+              exit 1
             fi
-            cp "${apk}" "release-assets/Lunaria-${RELEASE_TAG}-${abi}.apk"
+
+            cp "${src}" "release-assets/${dest_name}"
           done
 
           (cd release-assets && sha256sum *.apk > SHA256SUMS.txt)
+
+          cat <<'EOF' > release-notes.md
+          ## Which Android APK Should I Download?
+
+          All three editions share Lunaria's offline 32-bit float audio engine, carry zero network permissions (`aapt2` verified), and use distinct package IDs so they can be installed side by side.
+
+          | Edition | Icon | Min Android | UI & Highlights | Recommended APK |
+          | :--- | :--- | :--- | :--- | :--- |
+          | **Lunaria** | Lunar Indigo (`#32428A`) | Android 8.0+ | Material 3 Expressive, Glance home widget, Android Auto, In-File Tag Editor, Virtual CUE | `Lunaria-__TAG__-arm64-v8a.apk` |
+          | **Lunaria Eclipse** | Pure Black (`#000000`) | Android 7.0+ | Pure Compose Foundation Dark Glass (zero Material 3), gesture player, 10-band Bode DSP, per-device TWS/LDAC Auto-EQ | `Lunaria-Eclipse-__TAG__-arm64-v8a.apk` |
+          | **Lunaria Classic** | Moonlight Silver (`#F2F5FC`) | Android 6.0+ | Ultra-lightweight native XML Views, fast folder & track browsing, low-RAM `RGB_565` artwork cache | `Lunaria-Classic-__TAG__-armeabi-v7a.apk` (32-bit) or `Lunaria-Classic-__TAG__-arm64-v8a.apk` (64-bit) |
+
+          - Unsure of your device CPU architecture? Pick the `*-universal.apk` build for your chosen edition.
+          - Package IDs: `com.lunaria.music` (Lunaria), `com.lunaria.music.eclipse` (Eclipse), `com.lunaria.music.legacy` (Classic).
+          - Verify checksums against `SHA256SUMS.txt`.
+          EOF
+          sed -i "s/__TAG__/${RELEASE_TAG}/g" release-notes.md
           ls -lh release-assets
 
       - name: Clean up decoded keystore
@@ -141,6 +163,7 @@ jobs:
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
           name: Lunaria ${{ inputs.tag || github.ref_name }}
+          body_path: release-notes.md
           generate_release_notes: true
           prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
           files: release-assets/*
