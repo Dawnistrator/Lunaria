@@ -2521,6 +2521,9 @@ mod tests {
 
     #[test]
     fn playback_engine_loads_and_plays_audio_cleanly() {
+        if !enumerate_render_devices().is_ok_and(|devices| !devices.is_empty()) {
+            return;
+        }
         let dsp_store = Arc::new(DspConfigStore::new());
         dsp_store.update_all(EqualizerSettings::default(), false, None, None, None, None);
         let engine = PlaybackEngine::new(Arc::clone(&dsp_store)).expect("init PlaybackEngine");
