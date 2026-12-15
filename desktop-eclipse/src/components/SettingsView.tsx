@@ -38,6 +38,9 @@ import type {
   UpdateSettingsPayload,
 } from "@/types/eclipse";
 
+const LUNARIA_ECLIPSE_GIF_URL =
+  "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif";
+
 interface SettingsViewProps {
   settings: SettingsDto;
   host: HostTelemetryDto;
@@ -195,10 +198,17 @@ export function SettingsView({
 }: SettingsViewProps) {
   const [excludeInput, setExcludeInput] = useState("");
   const [clientIdInput, setClientIdInput] = useState(settings.discord_client_id);
+  const [largeImageUrlInput, setLargeImageUrlInput] = useState(
+    settings.discord_large_image_url,
+  );
 
   useEffect(() => {
     setClientIdInput(settings.discord_client_id);
   }, [settings.discord_client_id]);
+
+  useEffect(() => {
+    setLargeImageUrlInput(settings.discord_large_image_url);
+  }, [settings.discord_large_image_url]);
 
   const activePresetName =
     ACCENT_PRESETS.find(
@@ -206,6 +216,18 @@ export function SettingsView({
     )?.name ?? settings.fallback_accent_hex;
 
   const clientIdDirty = clientIdInput.trim() !== settings.discord_client_id;
+  const largeImageUrlDirty =
+    largeImageUrlInput.trim() !== settings.discord_large_image_url;
+  const largeImageUrlIsValid = (() => {
+    const value = largeImageUrlInput.trim();
+    if (!value) return true;
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && Boolean(url.hostname);
+    } catch {
+      return false;
+    }
+  })();
 
   const submitExcludedRule = () => {
     const trimmed = excludeInput.trim();
@@ -665,6 +687,70 @@ export function SettingsView({
                     </Button>
                   )}
                 </div>
+              </form>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onUpdateSettings({
+                    discord_large_image_url: largeImageUrlInput.trim(),
+                  });
+                }}
+                className="space-y-1.5"
+              >
+                <label className="block text-[11px] text-[var(--text-muted)]">
+                  Discord Large Image URL (blank uses built-in artwork)
+                </label>
+                <input
+                  type="url"
+                  value={largeImageUrlInput}
+                  onChange={(e) => setLargeImageUrlInput(e.target.value)}
+                  placeholder="https://example.com/image.gif"
+                  aria-label="Discord Large Image URL"
+                  aria-invalid={!largeImageUrlIsValid}
+                  className="mono-tabular h-8 w-full min-w-0 rounded-lg border border-[var(--line)] bg-black/30 px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)]/60 focus:outline-none"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={!largeImageUrlDirty || !largeImageUrlIsValid}
+                  >
+                    Save artwork URL
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setLargeImageUrlInput(LUNARIA_ECLIPSE_GIF_URL);
+                      onUpdateSettings({
+                        discord_large_image_url: LUNARIA_ECLIPSE_GIF_URL,
+                      });
+                    }}
+                    disabled={
+                      settings.discord_large_image_url === LUNARIA_ECLIPSE_GIF_URL
+                    }
+                  >
+                    Use Lunaria Eclipse GIF
+                  </Button>
+                  {settings.discord_large_image_url && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setLargeImageUrlInput("");
+                        onUpdateSettings({ discord_large_image_url: "" });
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Discord fetches this HTTPS image. Lunaria sends its URL over local IPC.
+                </p>
               </form>
             </div>
           </div>

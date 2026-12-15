@@ -200,6 +200,7 @@ export interface SettingsDto {
   launch_minimized_to_tray: boolean;
   discord_rpc_enabled: boolean;
   discord_client_id: string;
+  discord_large_image_url: string;
   discord_show_codec: boolean;
   excluded_folders: string[];
 }
@@ -218,6 +219,7 @@ export interface UpdateSettingsPayload {
   launch_minimized_to_tray?: boolean;
   discord_rpc_enabled?: boolean;
   discord_client_id?: string;
+  discord_large_image_url?: string;
   discord_show_codec?: boolean;
 }
 

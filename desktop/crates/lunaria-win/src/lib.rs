@@ -220,6 +220,7 @@ mod tests {
             title: "A".to_owned(),
             artist: "Miles Davis".to_owned(),
             album: "Kind of Blue".to_owned(),
+            large_image_url: String::new(),
             quality_badge: "FLAC • 2840 kbps • 96 kHz".to_owned(),
             output_mode_label: "Purist Bit-Perfect".to_owned(),
             position_ms: 30_000,
@@ -232,8 +233,17 @@ mod tests {
         assert_eq!(payload["args"]["activity"]["details"], "A ");
         assert_eq!(payload["args"]["activity"]["state"], "Miles Davis");
         assert_eq!(
+            payload["args"]["activity"]["assets"]["large_image"],
+            "lunaria_logo"
+        );
+        assert_eq!(
             payload["args"]["activity"]["assets"]["large_text"],
             "FLAC • 2840 kbps • 96 kHz"
+        );
+        assert_eq!(payload["args"]["activity"]["assets"]["small_image"], "play");
+        assert_eq!(
+            payload["args"]["activity"]["assets"]["small_text"],
+            "Purist Bit-Perfect"
         );
         assert_eq!(
             payload["args"]["activity"]["timestamps"]["start"],
@@ -251,6 +261,22 @@ mod tests {
                     "url": "https://dawnverse.web.id",
                 }
             ])
+        );
+
+        let eclipse_gif_url = "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif";
+        let eclipse_snap = DiscordActivitySnapshot {
+            large_image_url: eclipse_gif_url.to_owned(),
+            ..playing_snap.clone()
+        };
+        let eclipse_payload =
+            discord_rpc::build_set_activity_payload(42, "n1-gif", &eclipse_snap, 1_700_000_030);
+        assert_eq!(
+            eclipse_payload["args"]["activity"]["assets"]["large_image"],
+            eclipse_gif_url
+        );
+        assert_eq!(
+            eclipse_payload["args"]["activity"]["assets"]["small_image"],
+            "play"
         );
 
         let paused_snap = DiscordActivitySnapshot {

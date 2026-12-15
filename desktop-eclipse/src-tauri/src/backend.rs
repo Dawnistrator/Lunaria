@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use lunaria_audio::{PlaybackEngine, PlaybackRequest, PlaybackStatus, enumerate_render_devices};
 use lunaria_db::{AppStoragePaths, LibraryDb, default_music_folder, resolve_storage_paths};
@@ -25,6 +25,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::backdrop::{EclipsePalette, extract_eclipse_palette};
 
 const ECLIPSE_UI_PREFS_FILE: &str = "eclipse_ui.json";
+const DISCORD_ACTIVITY_REASSERT_INTERVAL: Duration = Duration::from_secs(30);
+const DISCORD_ACTIVITY_SEEK_THRESHOLD_MS: u64 = 2_000;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EqPresetDto {
@@ -196,6 +198,7 @@ pub struct SettingsDto {
     pub launch_minimized_to_tray: bool,
     pub discord_rpc_enabled: bool,
     pub discord_client_id: String,
+    pub discord_large_image_url: String,
     pub discord_show_codec: bool,
     pub excluded_folders: Vec<String>,
 }
@@ -215,6 +218,7 @@ pub struct UpdateSettingsPayload {
     pub launch_minimized_to_tray: Option<bool>,
     pub discord_rpc_enabled: Option<bool>,
     pub discord_client_id: Option<String>,
+    pub discord_large_image_url: Option<String>,
     pub discord_show_codec: Option<bool>,
 }
 
@@ -300,6 +304,7 @@ pub struct EclipseUiPrefs {
     pub min_track_duration_sec: u32,
     pub launch_minimized_to_tray: bool,
     pub discord_show_codec: bool,
+    pub discord_large_image_url: String,
     pub device_eq_profiles: Vec<DeviceEqProfile>,
 }
 
@@ -316,6 +321,7 @@ impl Default for EclipseUiPrefs {
             min_track_duration_sec: 0,
             launch_minimized_to_tray: false,
             discord_show_codec: true,
+            discord_large_image_url: String::new(),
             device_eq_profiles: Vec::new(),
         }
     }
@@ -356,7 +362,68 @@ pub struct EclipseBackend {
     pub webview_pid: AtomicU32,
     pub quit_requested: AtomicBool,
     last_ended_track_id: Mutex<Option<i64>>,
+    discord_activity_sync: Mutex<DiscordActivitySync>,
     initial_scan_needed: AtomicBool,
+}
+
+#[derive(Debug, Default)]
+struct DiscordActivitySync {
+    last_key: Option<DiscordActivityKey>,
+    last_position_ms: u64,
+    last_sync_at: Option<Instant>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct DiscordActivityKey {
+    has_track: bool,
+    is_playing: bool,
+    title: String,
+    artist: String,
+    album: String,
+    large_image_url: String,
+    quality_badge: String,
+    output_mode_label: String,
+    duration_ms: u64,
+}
+
+impl DiscordActivitySync {
+    fn should_send(&mut self, snapshot: &DiscordActivitySnapshot, now: Instant) -> bool {
+        let key = DiscordActivityKey {
+            has_track: snapshot.has_track,
+            is_playing: snapshot.is_playing,
+            title: snapshot.title.clone(),
+            artist: snapshot.artist.clone(),
+            album: snapshot.album.clone(),
+            large_image_url: snapshot.large_image_url.clone(),
+            quality_badge: snapshot.quality_badge.clone(),
+            output_mode_label: snapshot.output_mode_label.clone(),
+            duration_ms: snapshot.duration_ms,
+        };
+        let key_changed = self.last_key.as_ref() != Some(&key);
+        let expected_elapsed_ms = self.last_sync_at.map_or(0, |last| {
+            u64::try_from(now.saturating_duration_since(last).as_millis()).unwrap_or(u64::MAX)
+        });
+        let expected_position_ms = self.last_position_ms.saturating_add(expected_elapsed_ms);
+        let seek_drifted = snapshot.is_playing
+            && snapshot.position_ms.abs_diff(expected_position_ms)
+                > DISCORD_ACTIVITY_SEEK_THRESHOLD_MS;
+        let reassert_due = self.last_sync_at.map_or(true, |last| {
+            now.saturating_duration_since(last) >= DISCORD_ACTIVITY_REASSERT_INTERVAL
+        });
+
+        if !key_changed && !seek_drifted && !reassert_due {
+            return false;
+        }
+
+        self.last_key = Some(key);
+        self.last_position_ms = snapshot.position_ms;
+        self.last_sync_at = Some(now);
+        true
+    }
+
+    fn reset(&mut self) {
+        *self = Self::default();
+    }
 }
 
 impl EclipseBackend {
@@ -482,6 +549,7 @@ impl EclipseBackend {
             webview_pid: AtomicU32::new(0),
             quit_requested: AtomicBool::new(false),
             last_ended_track_id: Mutex::new(None),
+            discord_activity_sync: Mutex::new(DiscordActivitySync::default()),
             initial_scan_needed: AtomicBool::new(initial_scan_needed),
         });
 
@@ -935,7 +1003,7 @@ impl EclipseBackend {
             }
         }
 
-        let (current_track, show_codec) = self
+        let (current_track, show_codec, large_image_url, discord_rpc_enabled) = self
             .state
             .lock()
             .ok()
@@ -943,9 +1011,11 @@ impl EclipseBackend {
                 (
                     Self::current_track_locked(&st),
                     st.ui_prefs.discord_show_codec,
+                    st.ui_prefs.discord_large_image_url.clone(),
+                    st.prefs.discord_rpc_enabled,
                 )
             })
-            .unwrap_or((None, true));
+            .unwrap_or((None, true, String::new(), false));
 
         let discord_snap = if let Some(t) = current_track.as_ref() {
             DiscordActivitySnapshot {
@@ -954,6 +1024,7 @@ impl EclipseBackend {
                 title: t.title.clone(),
                 artist: t.artist.clone(),
                 album: t.album.clone(),
+                large_image_url,
                 quality_badge: if show_codec {
                     t.audio_spec.format_discord_quality()
                 } else {
@@ -970,7 +1041,18 @@ impl EclipseBackend {
         } else {
             DiscordActivitySnapshot::default()
         };
-        self.discord.update_activity(discord_snap);
+        if discord_rpc_enabled {
+            let should_send = self
+                .discord_activity_sync
+                .lock()
+                .map(|mut sync| sync.should_send(&discord_snap, Instant::now()))
+                .unwrap_or(true);
+            if should_send {
+                self.discord.update_activity(discord_snap);
+            }
+        } else if let Ok(mut sync) = self.discord_activity_sync.lock() {
+            sync.reset();
+        }
 
         let tick = PlaybackTickDto {
             is_playing: telemetry.status == PlaybackStatus::Playing,
@@ -1055,6 +1137,7 @@ impl EclipseBackend {
             launch_minimized_to_tray: st.ui_prefs.launch_minimized_to_tray,
             discord_rpc_enabled: st.prefs.discord_rpc_enabled,
             discord_client_id: st.prefs.discord_client_id.clone(),
+            discord_large_image_url: st.ui_prefs.discord_large_image_url.clone(),
             discord_show_codec: st.ui_prefs.discord_show_codec,
             excluded_folders: st.prefs.folder_filter.excluded_folders.clone(),
         };
@@ -1239,6 +1322,21 @@ fn load_eclipse_ui_prefs(data_dir: &Path) -> EclipseUiPrefs {
         .ok()
         .and_then(|raw| serde_json::from_str::<EclipseUiPrefs>(&raw).ok())
         .unwrap_or_default()
+}
+
+fn is_valid_discord_large_image_url(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    let Some(remainder) = trimmed.strip_prefix("https://") else {
+        return false;
+    };
+    let authority = remainder
+        .split(|ch| matches!(ch, '/' | '?' | '#'))
+        .next()
+        .unwrap_or_default();
+    !authority.is_empty() && !trimmed.chars().any(char::is_whitespace)
 }
 
 fn save_eclipse_ui_prefs(data_dir: &Path, prefs: &EclipseUiPrefs) {
@@ -2150,6 +2248,14 @@ pub fn update_settings(
     state: State<'_, Arc<EclipseBackend>>,
     patch: UpdateSettingsPayload,
 ) -> Result<FullStateDto, String> {
+    if patch
+        .discord_large_image_url
+        .as_deref()
+        .is_some_and(|url| !is_valid_discord_large_image_url(url))
+    {
+        return Err("Discord large image URL must be a valid HTTPS URL".to_owned());
+    }
+
     let mut discord_cfg: Option<(bool, String)> = None;
     let mut startup_action: Option<(bool, bool)> = None;
 
@@ -2216,6 +2322,9 @@ pub fn update_settings(
             let trimmed = cid.trim().to_owned();
             st.prefs.discord_client_id = trimmed.clone();
             discord_cfg = Some((st.prefs.discord_rpc_enabled, trimmed));
+        }
+        if let Some(url) = patch.discord_large_image_url {
+            st.ui_prefs.discord_large_image_url = url.trim().to_owned();
         }
         if let Some(v) = patch.discord_show_codec {
             st.ui_prefs.discord_show_codec = v;
@@ -2424,6 +2533,38 @@ mod tests {
     use super::*;
     use lunaria_model::{AlbumId, EqualizerSettings};
 
+    #[test]
+    fn discord_activity_sync_skips_ticks_but_tracks_changes_seeks_and_reasserts() {
+        let start = Instant::now();
+        let mut sync = DiscordActivitySync::default();
+        let mut snapshot = DiscordActivitySnapshot {
+            has_track: true,
+            is_playing: true,
+            title: "Eclipse".to_owned(),
+            artist: "Lunaria".to_owned(),
+            large_image_url: "https://example.com/eclipse.gif".to_owned(),
+            duration_ms: 180_000,
+            ..DiscordActivitySnapshot::default()
+        };
+
+        assert!(sync.should_send(&snapshot, start));
+
+        snapshot.position_ms = 100;
+        assert!(!sync.should_send(&snapshot, start + Duration::from_millis(100)));
+
+        snapshot.large_image_url = "https://example.com/updated.gif".to_owned();
+        assert!(sync.should_send(&snapshot, start + Duration::from_millis(200)));
+
+        snapshot.position_ms = 10_200;
+        assert!(sync.should_send(&snapshot, start + Duration::from_millis(300)));
+
+        snapshot.position_ms = 40_200;
+        assert!(sync.should_send(
+            &snapshot,
+            start + Duration::from_millis(300) + DISCORD_ACTIVITY_REASSERT_INTERVAL
+        ));
+    }
+
     fn write_test_wav(path: &Path) {
         let sample_rate: u32 = 44_100;
         let channels: u16 = 2;
@@ -2598,6 +2739,32 @@ mod tests {
         assert_eq!(parsed.min_track_duration_sec, 0);
         assert!(!parsed.launch_minimized_to_tray);
         assert!(parsed.discord_show_codec);
+        assert!(parsed.discord_large_image_url.is_empty());
+    }
+
+    #[test]
+    fn eclipse_ui_prefs_round_trip_discord_large_image_url() {
+        let url = "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif";
+        let prefs = EclipseUiPrefs {
+            discord_large_image_url: url.to_owned(),
+            ..EclipseUiPrefs::default()
+        };
+        let serialized = serde_json::to_string(&prefs).expect("serialize EclipseUiPrefs");
+        let parsed: EclipseUiPrefs =
+            serde_json::from_str(&serialized).expect("deserialize EclipseUiPrefs");
+        assert_eq!(parsed.discord_large_image_url, url);
+    }
+
+    #[test]
+    fn discord_large_image_url_accepts_https_and_blank_only() {
+        assert!(is_valid_discord_large_image_url(""));
+        assert!(is_valid_discord_large_image_url(
+            "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif"
+        ));
+        assert!(!is_valid_discord_large_image_url(
+            "http://example.com/image.gif"
+        ));
+        assert!(!is_valid_discord_large_image_url("https:///image.gif"));
     }
 
     #[test]

@@ -38,6 +38,8 @@ pub struct DiscordActivitySnapshot {
     pub artist: String,
     /// Current track album.
     pub album: String,
+    /// Optional externally hosted HTTPS image URL for Discord's large activity asset.
+    pub large_image_url: String,
     /// Technical audio summary (e.g. `FLAC • 24-bit / 96 kHz`).
     pub quality_badge: String,
     /// Active WASAPI output mode label (`DSP 32-bit Float` / `Purist Bit-Perfect`).
@@ -60,6 +62,14 @@ pub enum DiscordRpcStatus {
     WaitingForDiscord = 2,
     /// Connected to local Discord Desktop IPC pipe.
     Connected = 3,
+    /// Discord rejected the latest Rich Presence command.
+    ActivityRejected = 4,
+    /// Discord accepted the activity but did not return image data.
+    ActivityAcceptedImageUnreported = 5,
+    /// Discord returned a non-empty large image for the activity.
+    LargeImageResolved = 6,
+    /// Discord returned an assets object without a usable large image.
+    LargeImageMissing = 7,
 }
 
 impl DiscordRpcStatus {
@@ -71,6 +81,10 @@ impl DiscordRpcStatus {
             Self::MissingClientId => "Discord: Set Client ID",
             Self::WaitingForDiscord => "Discord: Waiting for app",
             Self::Connected => "Discord: Connected",
+            Self::ActivityRejected => "Discord: Activity rejected",
+            Self::ActivityAcceptedImageUnreported => "Discord: Accepted; image unreported",
+            Self::LargeImageResolved => "Discord: Large image resolved",
+            Self::LargeImageMissing => "Discord: ACK has no large image",
         }
     }
 
@@ -79,6 +93,10 @@ impl DiscordRpcStatus {
             1 => Self::MissingClientId,
             2 => Self::WaitingForDiscord,
             3 => Self::Connected,
+            4 => Self::ActivityRejected,
+            5 => Self::ActivityAcceptedImageUnreported,
+            6 => Self::LargeImageResolved,
+            7 => Self::LargeImageMissing,
             _ => Self::Disabled,
         }
     }
@@ -88,6 +106,78 @@ enum RpcCommand {
     Configure { enabled: bool, client_id: String },
     UpdateActivity(DiscordActivitySnapshot),
     Shutdown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RpcLargeImageResult {
+    Resolved,
+    Missing,
+    NotReported,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RpcFrameResult {
+    Accepted { large_image: RpcLargeImageResult },
+    Rejected { code: Option<i64> },
+}
+
+fn classify_rpc_frame(reply: &Value) -> RpcFrameResult {
+    if reply.get("evt").and_then(Value::as_str) == Some("ERROR") {
+        return RpcFrameResult::Rejected {
+            code: reply.pointer("/data/code").and_then(Value::as_i64),
+        };
+    }
+
+    let large_image = reply
+        .get("data")
+        .and_then(|data| {
+            data.pointer("/activity/assets")
+                .or_else(|| data.get("assets"))
+        })
+        .map_or(RpcLargeImageResult::NotReported, |assets| {
+            match assets.get("large_image") {
+                Some(Value::String(image)) if !image.trim().is_empty() => {
+                    RpcLargeImageResult::Resolved
+                }
+                _ => RpcLargeImageResult::Missing,
+            }
+        });
+
+    RpcFrameResult::Accepted { large_image }
+}
+
+fn matches_rpc_response(request: &Value, reply: &Value) -> bool {
+    if let Some(nonce) = request.get("nonce").and_then(Value::as_str) {
+        let same_nonce = reply.get("nonce").and_then(Value::as_str) == Some(nonce);
+        let same_command = reply.get("cmd") == request.get("cmd");
+        same_nonce && (same_command || reply.get("evt").and_then(Value::as_str) == Some("ERROR"))
+    } else {
+        matches!(
+            reply.get("evt").and_then(Value::as_str),
+            Some("READY" | "ERROR")
+        )
+    }
+}
+
+fn status_for_rpc_frame(
+    result: RpcFrameResult,
+    image_override_configured: bool,
+) -> DiscordRpcStatus {
+    match result {
+        RpcFrameResult::Rejected { .. } => DiscordRpcStatus::ActivityRejected,
+        RpcFrameResult::Accepted { .. } if !image_override_configured => {
+            DiscordRpcStatus::Connected
+        }
+        RpcFrameResult::Accepted {
+            large_image: RpcLargeImageResult::Resolved,
+        } => DiscordRpcStatus::LargeImageResolved,
+        RpcFrameResult::Accepted {
+            large_image: RpcLargeImageResult::Missing,
+        } => DiscordRpcStatus::LargeImageMissing,
+        RpcFrameResult::Accepted {
+            large_image: RpcLargeImageResult::NotReported,
+        } => DiscordRpcStatus::ActivityAcceptedImageUnreported,
+    }
 }
 
 /// Non-blocking background host maintaining an optional local Discord IPC connection.
@@ -241,6 +331,18 @@ pub fn build_set_activity_payload(
 
     let large_text = clamp_discord_str(&snap.quality_badge, "Lunaria Audio", 128);
     let small_text = clamp_discord_str(&snap.output_mode_label, "Lunaria Desktop", 128);
+    let configured_large_image = snap.large_image_url.trim();
+    let large_image = configured_large_image
+        .strip_prefix("https://")
+        .filter(|remainder| {
+            let authority = remainder
+                .split(|ch| matches!(ch, '/' | '?' | '#'))
+                .next()
+                .unwrap_or_default();
+            !authority.is_empty() && !configured_large_image.chars().any(char::is_whitespace)
+        })
+        .map(|_| configured_large_image)
+        .unwrap_or("lunaria_logo");
 
     json!({
         "cmd": "SET_ACTIVITY",
@@ -252,7 +354,7 @@ pub fn build_set_activity_payload(
                 "state": state,
                 "timestamps": timestamps,
                 "assets": {
-                    "large_image": "lunaria_logo",
+                    "large_image": large_image,
                     "large_text": large_text,
                     "small_image": "play",
                     "small_text": small_text,
@@ -317,7 +419,7 @@ fn send_ipc_frame<RW: Read + Write>(
     stream: &mut RW,
     opcode: u32,
     payload: &Value,
-) -> io::Result<()> {
+) -> io::Result<RpcFrameResult> {
     let frame = encode_ipc_frame(opcode, payload)
         .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
     stream.write_all(&frame)?;
@@ -325,9 +427,12 @@ fn send_ipc_frame<RW: Read + Write>(
 
     // Drain synchronous response / ping frames produced by Discord Desktop's IPC server.
     for _ in 0..4 {
-        let (reply_op, _) = read_ipc_frame(stream)?;
+        let (reply_op, reply) = read_ipc_frame(stream)?;
         match reply_op {
-            DISCORD_OP_FRAME => return Ok(()),
+            DISCORD_OP_FRAME if matches_rpc_response(payload, &reply) => {
+                return Ok(classify_rpc_frame(&reply));
+            }
+            DISCORD_OP_FRAME => {}
             DISCORD_OP_PING => {
                 let pong = encode_ipc_frame(DISCORD_OP_PONG, &json!({}))
                     .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
@@ -340,10 +445,13 @@ fn send_ipc_frame<RW: Read + Write>(
                     "Discord IPC closed connection",
                 ));
             }
-            _ => return Ok(()),
+            _ => {}
         }
     }
-    Ok(())
+    Err(io::Error::new(
+        io::ErrorKind::InvalidData,
+        "Discord IPC did not return a matching command response",
+    ))
 }
 
 fn now_epoch_secs() -> u64 {
@@ -361,15 +469,20 @@ fn connect_discord_pipe(client_id: &str) -> io::Result<std::fs::File> {
         let pipe_path = format!(r"\\.\pipe\discord-ipc-{slot}");
         match OpenOptions::new().read(true).write(true).open(&pipe_path) {
             Ok(mut pipe) => {
-                if let Err(err) = send_ipc_frame(
+                match send_ipc_frame(
                     &mut pipe,
                     DISCORD_OP_HANDSHAKE,
                     &build_handshake_payload(client_id),
                 ) {
-                    last_err = err;
-                    continue;
+                    Ok(RpcFrameResult::Accepted { .. }) => return Ok(pipe),
+                    Ok(RpcFrameResult::Rejected { code }) => {
+                        last_err = io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            format!("Discord IPC handshake rejected (code {code:?})"),
+                        );
+                    }
+                    Err(err) => last_err = err,
                 }
-                return Ok(pipe);
             }
             Err(err) => {
                 last_err = err;
@@ -453,12 +566,27 @@ fn run_rpc_worker(rx: &Receiver<RpcCommand>, status_out: &AtomicU8) {
                     &latest_snapshot,
                     now_epoch_secs(),
                 );
-                if let Err(err) = send_ipc_frame(stream, DISCORD_OP_FRAME, &payload) {
-                    tracing::debug!(error = %err, "Discord IPC write failed; reconnecting");
-                    pipe = None;
-                    status_out.store(DiscordRpcStatus::WaitingForDiscord as u8, Ordering::Release);
-                } else {
-                    dirty = false;
+                match send_ipc_frame(stream, DISCORD_OP_FRAME, &payload) {
+                    Ok(result) => {
+                        if let RpcFrameResult::Rejected { code } = result
+                            && status_out.load(Ordering::Acquire)
+                                != DiscordRpcStatus::ActivityRejected as u8
+                        {
+                            tracing::warn!(error_code = ?code, "Discord rejected Rich Presence update");
+                        }
+                        let status = status_for_rpc_frame(
+                            result,
+                            !latest_snapshot.large_image_url.trim().is_empty(),
+                        );
+                        status_out.store(status as u8, Ordering::Release);
+                        dirty = false;
+                    }
+                    Err(err) => {
+                        tracing::debug!(error = %err, "Discord IPC write failed; reconnecting");
+                        pipe = None;
+                        status_out
+                            .store(DiscordRpcStatus::WaitingForDiscord as u8, Ordering::Release);
+                    }
                 }
             }
         }
@@ -514,4 +642,183 @@ fn run_rpc_worker(rx: &Receiver<RpcCommand>, status_out: &AtomicU8) {
 
     clear_activity_before_close(&mut pipe, &mut nonce_seq, pid);
     status_out.store(DiscordRpcStatus::Disabled as u8, Ordering::Release);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Cursor;
+
+    use super::*;
+
+    struct MockIpcStream {
+        reply: Cursor<Vec<u8>>,
+        sent: Vec<u8>,
+    }
+
+    impl MockIpcStream {
+        fn replying_with(payload: &Value) -> Self {
+            Self {
+                reply: Cursor::new(
+                    encode_ipc_frame(DISCORD_OP_FRAME, payload)
+                        .expect("encode mock Discord response"),
+                ),
+                sent: Vec::new(),
+            }
+        }
+    }
+
+    impl Read for MockIpcStream {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            self.reply.read(buffer)
+        }
+    }
+
+    impl Write for MockIpcStream {
+        fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
+            self.sent.extend_from_slice(buffer);
+            Ok(buffer.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn send_ipc_frame_preserves_external_asset_url_and_checks_response() {
+        let gif_url = "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif";
+        let snapshot = DiscordActivitySnapshot {
+            has_track: true,
+            is_playing: true,
+            large_image_url: gif_url.to_owned(),
+            ..DiscordActivitySnapshot::default()
+        };
+        let payload = build_set_activity_payload(42, "outgoing", &snapshot, 1_700_000_030);
+        let reply = json!({"cmd": "SET_ACTIVITY", "data": {}, "nonce": "outgoing"});
+        let mut stream = MockIpcStream::replying_with(&reply);
+
+        assert_eq!(
+            send_ipc_frame(&mut stream, DISCORD_OP_FRAME, &payload).expect("send frame"),
+            RpcFrameResult::Accepted {
+                large_image: RpcLargeImageResult::NotReported,
+            }
+        );
+        assert_eq!(
+            status_for_rpc_frame(
+                RpcFrameResult::Accepted {
+                    large_image: RpcLargeImageResult::NotReported,
+                },
+                true,
+            ),
+            DiscordRpcStatus::ActivityAcceptedImageUnreported
+        );
+        let (opcode, sent, consumed) =
+            decode_ipc_frame(&stream.sent).expect("decode sent Discord frame");
+        assert_eq!(opcode, DISCORD_OP_FRAME);
+        assert_eq!(consumed, stream.sent.len());
+        assert_eq!(sent["cmd"], "SET_ACTIVITY");
+        assert_eq!(sent["args"]["activity"]["assets"]["large_image"], gif_url);
+    }
+
+    #[test]
+    fn successful_rpc_reply_distinguishes_resolved_missing_and_unreported_images() {
+        let resolved = classify_rpc_frame(&json!({
+            "evt": null,
+            "data": {"activity": {"assets": {"large_image": "mp:resolved-image"}}},
+        }));
+        assert_eq!(
+            resolved,
+            RpcFrameResult::Accepted {
+                large_image: RpcLargeImageResult::Resolved,
+            }
+        );
+        assert_eq!(
+            status_for_rpc_frame(resolved, true),
+            DiscordRpcStatus::LargeImageResolved
+        );
+
+        let missing = classify_rpc_frame(&json!({
+            "evt": null,
+            "data": {"activity": {"assets": {}}},
+        }));
+        assert_eq!(
+            missing,
+            RpcFrameResult::Accepted {
+                large_image: RpcLargeImageResult::Missing,
+            }
+        );
+        assert_eq!(
+            status_for_rpc_frame(missing, true),
+            DiscordRpcStatus::LargeImageMissing
+        );
+
+        let unreported = classify_rpc_frame(&json!({"evt": null, "data": null}));
+        assert_eq!(
+            unreported,
+            RpcFrameResult::Accepted {
+                large_image: RpcLargeImageResult::NotReported,
+            }
+        );
+        assert_eq!(
+            status_for_rpc_frame(unreported, true),
+            DiscordRpcStatus::ActivityAcceptedImageUnreported
+        );
+        assert_eq!(
+            status_for_rpc_frame(unreported, false),
+            DiscordRpcStatus::Connected
+        );
+    }
+
+    #[test]
+    fn activity_assets_are_only_classified_from_matching_command_replies() {
+        let request = json!({"cmd": "SET_ACTIVITY", "nonce": "request-1"});
+        let stale_reply = json!({
+            "cmd": "SET_ACTIVITY",
+            "nonce": "request-0",
+            "data": {"activity": {"assets": {}}},
+        });
+        let matching_reply = json!({
+            "cmd": "SET_ACTIVITY",
+            "nonce": "request-1",
+            "data": {"activity": {"assets": {"large_image": "mp:resolved-image"}}},
+        });
+
+        assert!(!matches_rpc_response(&request, &stale_reply));
+        assert!(matches_rpc_response(&request, &matching_reply));
+        assert_eq!(
+            classify_rpc_frame(&matching_reply),
+            RpcFrameResult::Accepted {
+                large_image: RpcLargeImageResult::Resolved,
+            }
+        );
+    }
+
+    #[test]
+    fn send_ipc_frame_surfaces_discord_rpc_error_events() {
+        let reply = json!({
+            "cmd": "SET_ACTIVITY",
+            "data": {"code": 4006, "message": "No client id provided"},
+            "evt": "ERROR",
+            "nonce": "rejected",
+        });
+        let mut stream = MockIpcStream::replying_with(&reply);
+
+        assert_eq!(
+            send_ipc_frame(
+                &mut stream,
+                DISCORD_OP_FRAME,
+                &json!({"cmd": "SET_ACTIVITY"})
+            )
+            .expect("receive RPC error response"),
+            RpcFrameResult::Rejected { code: Some(4006) }
+        );
+        assert_eq!(
+            DiscordRpcStatus::from_u8(DiscordRpcStatus::ActivityRejected as u8).label(),
+            "Discord: Activity rejected"
+        );
+        assert_eq!(
+            status_for_rpc_frame(RpcFrameResult::Rejected { code: Some(4006) }, true),
+            DiscordRpcStatus::ActivityRejected
+        );
+    }
 }

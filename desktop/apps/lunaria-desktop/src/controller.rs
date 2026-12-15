@@ -3481,6 +3481,7 @@ fn sync_discord_rpc_state(
         title,
         artist,
         album,
+        large_image_url: String::new(),
         quality_badge,
         output_mode_label,
         position_ms: effective_pos_ms,
