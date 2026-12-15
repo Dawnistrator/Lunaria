@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Windows release tag (e.g. win-v1.0.0)"
+        description: "Windows release tag (e.g. win-v1.1.0)"
         required: true
         type: string
 
@@ -19,8 +19,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-release-windows:
-    name: Build & Publish Lunaria Windows (Installer + Portable ZIP)
+  build-standard:
+    name: Build Lunaria Standard (Windows x64)
     runs-on: windows-latest
     defaults:
       run:
@@ -50,11 +50,13 @@ jobs:
             ~\.cargo\registry
             ~\.cargo\git
             desktop\target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('desktop\Cargo.lock', 'desktop\Cargo.toml') }}
+          key: ${{ runner.os }}-standard-cargo-${{ hashFiles('desktop\Cargo.lock', 'desktop\Cargo.toml') }}
 
       - name: Zero-Network Privacy Audit
         run: |
+          $ErrorActionPreference = "Stop"
           $net = cargo tree --workspace --edges normal | Select-String -Pattern "reqwest|hyper|tokio|curl|ureq|surf|isahc|rustls|native-tls|openssl|h2|quinn|tungstenite"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($net.Count -gt 0) {
             Write-Error "Network crate(s) detected in Lunaria Windows dependency tree:`n$($net -join "`n")"
             exit 1
@@ -66,28 +68,33 @@ jobs:
           CARGO_BUILD_WARNINGS: deny
         run: |
           cargo fmt --all --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo clippy --workspace --all-targets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Workspace Unit, Parity & Proptest Suite
         run: |
           cargo test --workspace
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: DSP Benchmark Validation
         run: |
           cargo bench -p lunaria-dsp -- --test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build Release Binary (x86_64-pc-windows-msvc)
         run: |
           cargo build --release -p lunaria-desktop
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Stage Portable ZIP, NSIS Installer & SHA256SUMS
+      - name: Stage Portable ZIP & NSIS Installer
         env:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           $ErrorActionPreference = "Stop"
           $rawTag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { $env:GITHUB_REF_NAME }
           $verNum = $rawTag -replace '^win-v?|^v', ''
-          if (-not $verNum) { $verNum = "1.0.0" }
+          if (-not $verNum) { $verNum = "1.1.0" }
 
           New-Item -ItemType Directory -Force -Path "release-assets" | Out-Null
           New-Item -ItemType Directory -Force -Path "portable-stage" | Out-Null
@@ -124,12 +131,202 @@ jobs:
           Write-Host "Using makensis: $makensisPath"
           & $makensisPath "/DVERSION=$verNum" "/DOUT_FILE=$setupOut" "/DEXE_SOURCE=$exeAbs" "packaging\windows\lunaria-installer.nsi"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem "release-assets"
 
-          $hashes = Get-ChildItem "release-assets\*" -File | ForEach-Object {
+      - name: Upload Lunaria Standard Assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-standard-assets
+          path: desktop/release-assets/*
+          if-no-files-found: error
+
+  build-eclipse:
+    name: Build Lunaria Eclipse (Windows x64)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop-eclipse/package-lock.json
+
+      - name: Set up MSVC & Windows SDK Environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install Rust 1.99 MSVC toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99"
+          targets: x86_64-pc-windows-msvc
+          components: clippy, rustfmt
+
+      - name: Cache Eclipse Cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~\.cargo\registry
+            ~\.cargo\git
+            desktop-eclipse\src-tauri\target
+          key: ${{ runner.os }}-eclipse-cargo-${{ hashFiles('desktop-eclipse\src-tauri\Cargo.lock', 'desktop-eclipse\src-tauri\Cargo.toml', 'desktop\crates\**\Cargo.toml') }}
+
+      - name: Build Frontend Assets (React 19 + Tailwind CSS v4)
+        working-directory: desktop-eclipse
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Zero-HTTP Privacy Audit
+        working-directory: desktop-eclipse/src-tauri
+        run: |
+          $ErrorActionPreference = "Stop"
+          $http = cargo tree --edges normal | Select-String -Pattern "reqwest|hyper|curl|ureq|surf|isahc|rustls|native-tls|openssl|h2|quinn|tungstenite"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($http.Count -gt 0) {
+            Write-Error "HTTP/TLS crate(s) detected in Lunaria Eclipse dependency tree:`n$($http -join "`n")"
+            exit 1
+          }
+          $tokioNet = cargo tree -i tokio -e features | Select-String -Pattern 'tokio feature "net"'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($tokioNet.Count -gt 0) {
+            Write-Error "tokio network feature detected in Lunaria Eclipse dependency tree:`n$($tokioNet -join "`n")"
+            exit 1
+          }
+          Write-Host "Zero-HTTP audit passed (0 HTTP/TLS crates, 0 tokio net features)."
+
+      - name: Formatting & Strict Clippy Gate
+        working-directory: desktop-eclipse/src-tauri
+        env:
+          CARGO_BUILD_WARNINGS: deny
+        run: |
+          cargo fmt --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo clippy --all-targets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Eclipse Unit Test Suite
+        working-directory: desktop-eclipse/src-tauri
+        run: |
+          cargo test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Release Binary (x86_64-pc-windows-msvc)
+        working-directory: desktop-eclipse/src-tauri
+        run: |
+          cargo build --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Stage Eclipse Portable ZIP & NSIS Installer
+        working-directory: desktop-eclipse
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $rawTag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { $env:GITHUB_REF_NAME }
+          $verNum = $rawTag -replace '^win-v?|^v', ''
+          if (-not $verNum) { $verNum = "1.1.0" }
+
+          New-Item -ItemType Directory -Force -Path "release-assets" | Out-Null
+          New-Item -ItemType Directory -Force -Path "portable-stage" | Out-Null
+
+          Copy-Item "src-tauri\target\release\lunaria-eclipse.exe" "portable-stage\lunaria-eclipse.exe" -Force
+          Copy-Item "..\LICENSE" "portable-stage\LICENSE" -Force
+          Set-Content -Path "portable-stage\portable.flag" -Value "portable" -NoNewline
+
+          $zipOut = "release-assets\Lunaria-Eclipse-v$verNum-windows-x64-portable.zip"
+          Compress-Archive -Path "portable-stage\*" -DestinationPath $zipOut -Force
+
+          $setupOut = (Resolve-Path "release-assets").Path + "\Lunaria-Eclipse-v$verNum-windows-x64-setup.exe"
+          $exeAbs = (Resolve-Path "src-tauri\target\release\lunaria-eclipse.exe").Path
+
+          $makensisPath = $null
+          $makensisCmd = Get-Command makensis -ErrorAction SilentlyContinue
+          if ($makensisCmd) {
+            $makensisPath = $makensisCmd.Source
+          } elseif (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe") {
+            $makensisPath = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          } elseif (Test-Path "$env:ProgramFiles\NSIS\makensis.exe") {
+            $makensisPath = "$env:ProgramFiles\NSIS\makensis.exe"
+          } else {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe") {
+              $makensisPath = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+            } elseif (Test-Path "$env:ProgramFiles\NSIS\makensis.exe") {
+              $makensisPath = "$env:ProgramFiles\NSIS\makensis.exe"
+            } else {
+              $makensisPath = (Get-Command makensis -ErrorAction Stop).Source
+            }
+          }
+          Write-Host "Using makensis: $makensisPath"
+          & $makensisPath "/DVERSION=$verNum" "/DOUT_FILE=$setupOut" "/DEXE_SOURCE=$exeAbs" "packaging\windows\lunaria-eclipse-installer.nsi"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem "release-assets"
+
+      - name: Upload Lunaria Eclipse Assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-eclipse-assets
+          path: desktop-eclipse/release-assets/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish Unified Windows Release
+    needs: [build-standard, build-eclipse]
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Download Built Windows Assets
+        uses: actions/download-artifact@v4
+        with:
+          pattern: windows-*-assets
+          merge-multiple: true
+          path: release-assets
+
+      - name: Generate Unified SHA256SUMS & Release Notes
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $rawTag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { $env:GITHUB_REF_NAME }
+          $verNum = $rawTag -replace '^win-v?|^v', ''
+          if (-not $verNum) { $verNum = "1.1.0" }
+
+          $hashes = Get-ChildItem "release-assets\*" -File | Sort-Object Name | ForEach-Object {
             $h = (Get-FileHash -Algorithm SHA256 -Path $_.FullName).Hash.ToLowerInvariant()
             "$h  $($_.Name)"
           }
           Set-Content -Path "release-assets\SHA256SUMS.txt" -Value ($hashes -join "`n")
+
+          $notes = @'
+          ## Which Windows Edition Should I Download?
+
+          Both Windows editions run strictly offline with **WASAPI Shared / Exclusive** output, 64-bit RBJ biquad DSP, SQLite FTS5 indexing, `lofty` atomic tag editing, and local Windows Named Pipe Discord Rich Presence (verified for zero HTTP/TLS dependencies).
+
+          | Edition | UI Stack & Highlights | Installer (`%LOCALAPPDATA%`) | Portable ZIP |
+          | :--- | :--- | :--- | :--- |
+          | **Lunaria** | **Rust + Slint 1.19** · Lunar Indigo (`#32428A`), single lightweight native executable, SMTC & `ITaskbarList3`, optional 0-VRAM software renderer | `Lunaria-v__VER__-windows-x64-setup.exe` | `Lunaria-v__VER__-windows-x64-portable.zip` |
+          | **Lunaria Eclipse** | **Tauri v2 + React 19** · Dark Obsidian glass shell, ephemeral WebView2 tray lifecycle, Enhanced LRC word sync, per-device Auto-EQ | `Lunaria-Eclipse-v__VER__-windows-x64-setup.exe` | `Lunaria-Eclipse-v__VER__-windows-x64-portable.zip` |
+
+          - **Side-by-side install:** Both installers target separate folders (`%LOCALAPPDATA%\Programs\Lunaria` and `%LOCALAPPDATA%\Programs\Lunaria Eclipse`) without UAC elevation and share your local library database (`%APPDATA%\Lunaria\lunaria.db`).
+          - **Portable mode:** Extract either `-portable.zip` and run directly; the included `portable.flag` keeps all database files, artwork cache, and settings inside `./data/`.
+          - Verify downloads against `SHA256SUMS.txt`.
+          '@.Replace('__VER__', $verNum)
+          Set-Content -Path "release-notes.md" -Value $notes
           Get-ChildItem "release-assets"
 
       - name: Publish GitHub Release
@@ -137,6 +334,7 @@ jobs:
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
           name: Lunaria Windows ${{ inputs.tag || github.ref_name }}
+          body_path: release-notes.md
           generate_release_notes: true
           prerelease: ${{ contains(inputs.tag || github.ref_name, '-alpha') || contains(inputs.tag || github.ref_name, '-beta') || contains(inputs.tag || github.ref_name, '-rc') }}
-          files: desktop/release-assets/*
+          files: release-assets/*

@@ -56,10 +56,19 @@ Grab signed installers and packages from [**GitHub Releases**](https://github.co
 
 ### Windows 10 / 11 (`x86_64`)
 
-| File | Description |
+Both Windows editions share Lunaria's core audio crates (`WASAPI` Shared/Exclusive, 64-bit `f64` RBJ biquad DSP, `lofty` atomic tag editing, SQLite `FTS5`), install into separate `%LOCALAPPDATA%` folders without UAC elevation, and share `%APPDATA%\Lunaria\lunaria.db`.
+
+| Edition | UI Stack & Highlights | Best For | Install Folder |
+| :--- | :--- | :--- | :--- |
+| <img src="website/public/icon.svg" width="24" height="24" align="absmiddle" alt="Lunar Indigo icon" /> **Lunaria** | Rust + Slint `1.19.1`, Material 3, SMTC & `ITaskbarList3`, optional 0-VRAM software renderer | Single lightweight native binary | `%LOCALAPPDATA%\Programs\Lunaria` |
+| <img src="website/public/icon-eclipse.svg" width="24" height="24" align="absmiddle" alt="Pure Black icon" /> **Lunaria Eclipse** | Tauri v2 + React 19 + Tailwind CSS v4, dark obsidian glass, ephemeral WebView2 tray teardown, Enhanced LRC word sync | Modern dark glass desktop shell with tray hibernation | `%LOCALAPPDATA%\Programs\Lunaria Eclipse` |
+
+| File | Edition & Format |
 | :--- | :--- |
-| `Lunaria-v*-windows-x64-setup.exe` | Per-user NSIS Installer into `%LOCALAPPDATA%\Programs\Lunaria` (no UAC elevation, Start Menu & audio associations) |
-| `Lunaria-v*-windows-x64-portable.zip` | Zero-install portable package (`lunaria.exe` + `portable.flag`, stores data locally in `./data/`) |
+| `Lunaria-v*-windows-x64-setup.exe` | **Lunaria** per-user NSIS installer |
+| `Lunaria-v*-windows-x64-portable.zip` | **Lunaria** zero-install portable ZIP (`lunaria.exe` + `portable.flag`, stores data in `./data/`) |
+| `Lunaria-Eclipse-v*-windows-x64-setup.exe` | **Lunaria Eclipse** per-user NSIS installer |
+| `Lunaria-Eclipse-v*-windows-x64-portable.zip` | **Lunaria Eclipse** zero-install portable ZIP (`lunaria-eclipse.exe` + `portable.flag`, stores data in `./data/`) |
 
 ### Android — Choose Your Edition
 
@@ -129,8 +138,16 @@ aapt2 dump permissions app-legacy/build/outputs/apk/release/app-legacy-armeabi-v
 ```
 
 ```powershell
-# Windows: verify zero HTTP / TLS / socket crates in the Rust dependency graph (0 matches)
+# Windows Standard (desktop/): zero HTTP / TLS / socket / tokio crates (0 matches)
+Push-Location desktop
 cargo tree --workspace --edges normal | Select-String -Pattern "reqwest|hyper|tokio|curl|ureq|surf|isahc|rustls|native-tls|openssl|h2|quinn|tungstenite"
+Pop-Location
+
+# Windows Eclipse (desktop-eclipse/src-tauri/): zero HTTP/TLS crates & zero tokio network features (0 matches)
+Push-Location desktop-eclipse/src-tauri
+cargo tree --edges normal | Select-String -Pattern "reqwest|hyper|curl|ureq|surf|isahc|rustls|native-tls|openssl|h2|quinn|tungstenite"
+cargo tree -i tokio -e features | Select-String -Pattern 'tokio feature "net"'
+Pop-Location
 ```
 
 ---
@@ -140,7 +157,8 @@ cargo tree --workspace --edges normal | Select-String -Pattern "reqwest|hyper|to
 | Directory | Scope | Details |
 | :--- | :--- | :--- |
 | [`app/`](app), [`app-modern/`](app-modern), [`app-legacy/`](app-legacy), [`core/`](core), [`feature/`](feature) | **Android Apps** (`com.lunaria.music*`) | 14-module workspace serving **Lunaria** (`:app`), **Lunaria Eclipse** (`:app-modern`), and **Lunaria Classic** (`:app-legacy`) |
-| [`desktop/`](desktop/README.md) | **Windows Desktop** (`lunaria-desktop`) | 8-crate Pure Rust (`edition = "2024"`) + Slint `1.19.1` + WASAPI workspace |
+| [`desktop/`](desktop/README.md) | **Windows Standard** (`lunaria-desktop`) | Pure Rust (`edition = "2024"`) + Slint `1.19.1` + WASAPI 8-crate workspace |
+| [`desktop-eclipse/`](desktop-eclipse/README.md) | **Windows Eclipse** (`lunaria-eclipse`) | Tauri v2 + React 19 + Tailwind CSS v4 shell reusing `desktop/crates/` |
 | [`website/`](website/package.json) | **Web Overview** (`lunarias.vercel.app`) | Bilingual (`EN`/`ID`) Next.js `16.4` + React `19` + Tailwind `4` landing page |
 | [`docs/`](docs/WINDOWS_BLUEPRINT.md) | **Docs & Brand** | Desktop architecture blueprint, screenshots, and Discord PNG assets |
 
@@ -177,7 +195,7 @@ cargo tree --workspace --edges normal | Select-String -Pattern "reqwest|hyper|to
 ## Tech Stack
 
 - **Android:** `minSdk = 26` (`:app`), `24` (`:app-modern`), `23` (`:app-legacy` & shared `:core:*`), `compileSdk = 37`, `targetSdk = 36` · AGP `9.1.1` · Gradle `9.3.1` · Kotlin `2.4.21` · Jetpack Compose (`BOM 2026.11.01`, Material 3 `1.5.0`, Adaptive `1.2.0`) · Media3 `1.11.1` · NextLib FFmpeg `1.11.1-0.19.0` · Room `2.8.5` · Hilt `2.60.1` · Coil `3.4.0` · Glance `1.2.0` · DataStore `1.2.1`
-- **Windows Desktop:** Rust (`edition = "2024"`, MSRV `1.99`) · Slint `1.19.1` (`FemtoVG` + `Software` fallback) · `wasapi` + `windows` Win32/WinRT · `symphonia` · `rubato` · `rusqlite` (`bundled`) · `lofty` · `mcu-material-color` · NSIS installer
+- **Windows Desktop:** Rust (`edition = "2024"`, MSRV `1.99`) · Slint `1.19.1` (`FemtoVG` + `Software` fallback) · Tauri `2` + React `19` + Tailwind CSS `4` (Eclipse) · `wasapi` + `windows` Win32/WinRT · `symphonia` · `rubato` · `rusqlite` (`bundled`) · `lofty` · `mcu-material-color` · NSIS installers
 - **Website:** Next.js `16.4` · React `19` · TypeScript `5.8` · Tailwind CSS `4` · `@phosphor-icons/react`
 
 ---
@@ -199,7 +217,8 @@ cargo tree --workspace --edges normal | Select-String -Pattern "reqwest|hyper|to
 Copy [`keystore.properties.example`](keystore.properties.example) to `keystore.properties` (gitignored) for local release signing, or configure `LUNARIA_KEYSTORE_BASE64`, `LUNARIA_KEYSTORE_PASSWORD`, `LUNARIA_KEY_ALIAS`, and `LUNARIA_KEY_PASSWORD` for automated GitHub Actions builds via [`.github/workflows/release.yml`](.github/workflows/release.yml) (`v*` tags).
 
 ### Windows Desktop
-Run from [`desktop/`](desktop/README.md):
+
+Run **Lunaria Standard** from [`desktop/`](desktop/README.md):
 ```powershell
 $env:CARGO_BUILD_WARNINGS = "deny"
 cargo fmt --all --check
@@ -209,7 +228,22 @@ cargo bench -p lunaria-dsp -- --test
 cargo build --release -p lunaria-desktop
 ```
 
-Tagging a commit with `win-*` (for example `win-v1.0.0`) triggers [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml) to build and publish `Lunaria-v*-windows-x64-setup.exe` ([`lunaria-installer.nsi`](desktop/packaging/windows/lunaria-installer.nsi)), `Lunaria-v*-windows-x64-portable.zip`, and `SHA256SUMS.txt`.
+Run **Lunaria Eclipse** from [`desktop-eclipse/`](desktop-eclipse/README.md):
+```powershell
+Push-Location desktop-eclipse
+npm ci
+npm run build
+Push-Location src-tauri
+$env:CARGO_BUILD_WARNINGS = "deny"
+cargo fmt --check
+cargo clippy --all-targets
+cargo test
+cargo build --release
+Pop-Location
+Pop-Location
+```
+
+Tagging a commit with `win-*` (for example `win-v1.1.0`) triggers [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml) to build and publish installers ([`lunaria-installer.nsi`](desktop/packaging/windows/lunaria-installer.nsi) and [`lunaria-eclipse-installer.nsi`](desktop-eclipse/packaging/windows/lunaria-eclipse-installer.nsi)), portable ZIPs, and `SHA256SUMS.txt` for both Windows editions.
 
 ### Website
 Run from `website/`:

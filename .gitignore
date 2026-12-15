@@ -41,7 +41,11 @@ website/.next/
 website/.vercel/
 website/out/
 
-# Desktop (Rust / Slint)
+# Desktop (Rust / Slint & Tauri Eclipse)
 desktop/target/
 desktop/data/
 desktop/dist/
+desktop-eclipse/data/
+desktop-eclipse/node_modules/
+desktop-eclipse/dist/
+desktop-eclipse/src-tauri/target/

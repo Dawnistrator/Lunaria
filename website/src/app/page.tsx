@@ -67,7 +67,7 @@ export default async function HomePage() {
         />
         <FaqSection />
       </main>
-      <Footer latestTag={release.tagName} />
+      <Footer latestTag={release.tagName} windowsTag={windowsRelease?.tagName} />
 
       <script
         type="application/ld+json"

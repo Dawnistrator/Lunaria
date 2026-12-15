@@ -35,7 +35,7 @@ pub use insights::{
     compute_listening_stats, favorites, forgotten_gems, hi_res_collection, most_played,
     recently_played, summarize_smart_playlists, tracks_for_smart_playlist,
 };
-pub use lrc::{LyricLine, ParsedLyrics, active_line_index_at, parse_lyrics};
+pub use lrc::{LyricLine, LyricWord, ParsedLyrics, active_line_index_at, parse_lyrics};
 pub use m3u::{M3uEntry, export_m3u, match_m3u_tracks, parse_m3u};
 pub use playback::{
     MAX_PERSISTED_QUEUE_SIZE, PersistedQueueState, PlaybackState, RepeatMode, SearchCriteria,
@@ -295,10 +295,45 @@ mod tests {
             assert!(doc.is_synced);
             assert_eq!(doc.lines.len(), 4);
             assert_eq!(doc.lines[0].timestamp_ms, 5_000);
+            assert!(doc.lines[0].words.is_empty());
             assert_eq!(doc.lines[2].timestamp_ms, 22_625);
             assert_eq!(active_line_index_at(&doc.lines, 2_000), None);
             assert_eq!(active_line_index_at(&doc.lines, 5_000), Some(0));
             assert_eq!(active_line_index_at(&doc.lines, 60_000), Some(3));
+        }
+
+        // Enhanced LRC with inline <mm:ss.xxx> word timestamps, speaker tags, and [bg:...]
+        let elrc = "\
+[tool:Apple Music]\n\
+[00:24.927]v1: <00:24.927>Stranded, <00:26.417>reaching <00:26.863>out<00:27.684>\n\
+[00:28.196]v2: <00:28.196>I <00:28.355>call <00:28.563>your <00:28.754>name<00:29.500>\n\
+[00:31.500][bg:<00:31.500>oh <00:32.000>yeah<00:33.000>]\n\
+[00:34.000]<00:34.000>\n";
+        let elrc_lyrics = parse_lyrics(elrc, "Enhanced .lrc");
+        assert!(elrc_lyrics.is_some());
+        if let Some(elrc_doc) = elrc_lyrics {
+            assert!(elrc_doc.is_synced);
+            assert_eq!(elrc_doc.lines.len(), 3);
+
+            let first = &elrc_doc.lines[0];
+            assert_eq!(first.timestamp_ms, 24_927);
+            assert_eq!(first.voice.as_deref(), Some("v1"));
+            assert!(!first.is_background);
+            assert_eq!(first.text, "Stranded, reaching out");
+            assert_eq!(first.words.len(), 3);
+            assert_eq!(first.words[0].text, "Stranded, ");
+            assert_eq!(first.words[0].start_ms, 24_927);
+            assert_eq!(first.words[0].end_ms, Some(26_417));
+            assert_eq!(first.words[2].text, "out");
+            assert_eq!(first.words[2].start_ms, 26_863);
+            assert_eq!(first.words[2].end_ms, Some(27_684));
+
+            assert_eq!(elrc_doc.lines[1].voice.as_deref(), Some("v2"));
+            assert_eq!(elrc_doc.lines[1].text, "I call your name");
+
+            assert!(elrc_doc.lines[2].is_background);
+            assert_eq!(elrc_doc.lines[2].text, "oh yeah");
+            assert_eq!(elrc_doc.lines[2].words.len(), 2);
         }
 
         let track = sample_track(1, "Blue in Green", "Miles Davis", true);

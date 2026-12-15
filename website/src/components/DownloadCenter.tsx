@@ -17,9 +17,11 @@ import {
   GITHUB_RELEASES_URL,
   type AndroidEditionId,
   type ApkAsset,
+  type DesktopAsset,
   type DesktopReleaseInfo,
   type ReleaseInfo,
   type ReleaseResult,
+  type WindowsEditionId,
 } from "@/lib/releases";
 
 interface DownloadCenterProps {
@@ -34,6 +36,18 @@ function getEditionAssets(release: ReleaseInfo, edition: AndroidEditionId): ApkA
     return fromMap;
   }
   return edition === "standard" ? release.assets : [];
+}
+
+function getWindowsEditionAssets(
+  windowsRelease: DesktopReleaseInfo | null,
+  edition: WindowsEditionId,
+): DesktopAsset[] {
+  if (!windowsRelease) return [];
+  const fromMap = windowsRelease.editions?.[edition];
+  if (Array.isArray(fromMap)) {
+    return fromMap;
+  }
+  return edition === "standard" ? windowsRelease.assets : [];
 }
 
 export function DownloadCenter({
@@ -57,11 +71,22 @@ export function DownloadCenter({
   const [buildCmdCopyStatus, setBuildCmdCopyStatus] = useState<"idle" | "copied" | "failed">(
     "idle",
   );
+  const [selectedWinEdition, setSelectedWinEdition] = useState<WindowsEditionId>("standard");
+  const [winShaCopyStatus, setWinShaCopyStatus] = useState<{
+    fileName: string | null;
+    state: "idle" | "copied" | "failed";
+  }>({ fileName: null, state: "idle" });
+  const [winBuildCopyStatus, setWinBuildCopyStatus] = useState<"idle" | "copied" | "failed">(
+    "idle",
+  );
 
   const editionTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const abiTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const winEditionTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const copyTimerRef = useRef<number | null>(null);
   const buildCmdTimerRef = useRef<number | null>(null);
+  const winShaTimerRef = useRef<number | null>(null);
+  const winBuildTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
@@ -70,6 +95,12 @@ export function DownloadCenter({
       }
       if (buildCmdTimerRef.current !== null) {
         window.clearTimeout(buildCmdTimerRef.current);
+      }
+      if (winShaTimerRef.current !== null) {
+        window.clearTimeout(winShaTimerRef.current);
+      }
+      if (winBuildTimerRef.current !== null) {
+        window.clearTimeout(winBuildTimerRef.current);
       }
     };
   }, []);
@@ -80,6 +111,11 @@ export function DownloadCenter({
   const editionAssets = getEditionAssets(release, selectedEdition);
   const selectedAsset: ApkAsset | undefined =
     editionAssets.find((item) => item.abi === selectedAbi) ?? editionAssets[0];
+
+  const winEditions = copy.download.windows.editions;
+  const activeWinEditionMeta =
+    winEditions.find((item) => item.id === selectedWinEdition) ?? winEditions[0];
+  const winEditionAssets = getWindowsEditionAssets(windowsRelease, selectedWinEdition);
 
   const handleSelectEdition = (nextEdition: AndroidEditionId) => {
     setSelectedEdition(nextEdition);
@@ -211,6 +247,87 @@ export function DownloadCenter({
     buildCmdCopyStatus === "copied"
       ? copy.download.copiedBuildCmd
       : buildCmdCopyStatus === "failed"
+        ? copy.download.copyFailed
+        : "";
+
+  const handleSelectWinEdition = (nextEdition: WindowsEditionId) => {
+    setSelectedWinEdition(nextEdition);
+    setWinShaCopyStatus({ fileName: null, state: "idle" });
+    setWinBuildCopyStatus("idle");
+  };
+
+  const handleWinEditionKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    idx: number,
+  ) => {
+    if (winEditions.length === 0) return;
+    let nextIdx: number | null = null;
+    if (event.key === "ArrowRight") {
+      nextIdx = (idx + 1) % winEditions.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIdx = (idx - 1 + winEditions.length) % winEditions.length;
+    } else if (event.key === "Home") {
+      nextIdx = 0;
+    } else if (event.key === "End") {
+      nextIdx = winEditions.length - 1;
+    }
+    if (nextIdx === null) return;
+    event.preventDefault();
+    const targetEdition = winEditions[nextIdx];
+    if (!targetEdition) return;
+    handleSelectWinEdition(targetEdition.id);
+    winEditionTabRefs.current[nextIdx]?.focus();
+  };
+
+  const handleCopyWinSha = async (fileName: string, sha256: string) => {
+    if (!sha256) return;
+    if (winShaTimerRef.current !== null) {
+      window.clearTimeout(winShaTimerRef.current);
+      winShaTimerRef.current = null;
+    }
+    try {
+      await navigator.clipboard.writeText(sha256);
+      setWinShaCopyStatus({ fileName, state: "copied" });
+      winShaTimerRef.current = window.setTimeout(
+        () => setWinShaCopyStatus({ fileName: null, state: "idle" }),
+        2200,
+      );
+    } catch {
+      setWinShaCopyStatus({ fileName, state: "failed" });
+      winShaTimerRef.current = window.setTimeout(
+        () => setWinShaCopyStatus({ fileName: null, state: "idle" }),
+        3000,
+      );
+    }
+  };
+
+  const handleCopyWinBuildCmd = async () => {
+    if (!activeWinEditionMeta?.buildCmd) return;
+    if (winBuildTimerRef.current !== null) {
+      window.clearTimeout(winBuildTimerRef.current);
+      winBuildTimerRef.current = null;
+    }
+    try {
+      await navigator.clipboard.writeText(activeWinEditionMeta.buildCmd);
+      setWinBuildCopyStatus("copied");
+      winBuildTimerRef.current = window.setTimeout(() => setWinBuildCopyStatus("idle"), 2200);
+    } catch {
+      setWinBuildCopyStatus("failed");
+      winBuildTimerRef.current = window.setTimeout(() => setWinBuildCopyStatus("idle"), 3000);
+    }
+  };
+
+  const winShaAnnouncement =
+    winShaCopyStatus.state === "copied"
+      ? copy.download.copiedSha
+      : winShaCopyStatus.state === "failed"
+        ? copy.download.copyFailed
+        : "";
+
+  const winBuildAnnouncement =
+    winBuildCopyStatus === "copied"
+      ? copy.download.copiedBuildCmd
+      : winBuildCopyStatus === "failed"
         ? copy.download.copyFailed
         : "";
 
@@ -645,64 +762,304 @@ export function DownloadCenter({
 
         {/* Lunaria Desktop for Windows x64 */}
         <div className="lunaria-card mt-6 rounded-2xl p-4 sm:p-6">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-            <div className="min-w-0 max-w-[680px]">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Monitor size={18} aria-hidden="true" className="text-[var(--accent)]" />
-                <span className="caption-4 mono-tabular rounded-lg px-2.5 py-1 text-[var(--text-secondary)] lunaria-raised">
-                  {copy.download.windows.badge}
+          <div className="min-w-0 max-w-[680px]">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Monitor size={18} aria-hidden="true" className="text-[var(--accent)]" />
+              <span className="caption-4 mono-tabular rounded-lg px-2.5 py-1 text-[var(--text-secondary)] lunaria-raised">
+                {copy.download.windows.badge}
+              </span>
+              {windowsRelease && (
+                <span className="caption-4 mono-tabular text-[var(--accent)]">
+                  {windowsRelease.tagName}
                 </span>
-                {windowsRelease && (
-                  <span className="caption-4 mono-tabular text-[var(--accent)]">
-                    {windowsRelease.tagName}
-                  </span>
-                )}
-              </div>
-              <h3 className="heading-5 mt-3 text-[var(--text-primary)]">
-                {copy.download.windows.heading}
-              </h3>
-              <p className="body-3 mt-2 text-[var(--text-secondary)]">
-                {windowsRelease
-                  ? copy.download.windows.description
-                  : `${copy.download.windows.description} ${copy.download.windows.comingSoonNote}`}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:shrink-0 lg:justify-end">
-              {windowsRelease ? (
-                windowsRelease.assets.map((asset) => (
-                  <a
-                    key={asset.fileName}
-                    href={asset.downloadUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={
-                      asset.kind === "installer"
-                        ? "btn-primary button-md inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-center no-underline sm:w-auto"
-                        : "btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-center no-underline sm:w-auto"
-                    }
-                  >
-                    <DownloadSimple size={17} aria-hidden="true" />
-                    <span>
-                      {asset.kind === "installer"
-                        ? copy.download.windows.installerLabel
-                        : copy.download.windows.portableLabel}{" "}
-                      ({asset.sizeFormatted})
-                    </span>
-                  </a>
-                ))
-              ) : (
-                <a
-                  href={GITHUB_RELEASES_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-center no-underline sm:w-auto"
-                >
-                  <span>{copy.download.windows.buildFromSourceCta}</span>
-                  <ArrowUpRight size={16} aria-hidden="true" />
-                </a>
               )}
             </div>
+            <h3 className="heading-5 mt-3 text-[var(--text-primary)]">
+              {copy.download.windows.heading}
+            </h3>
+            <p className="body-3 mt-2 text-[var(--text-secondary)]">
+              {copy.download.windows.description}
+            </p>
+          </div>
+
+          <div className="mt-6">
+            <p className="body-5 text-[var(--text-muted)]">
+              {copy.download.windows.editionsLabel}
+            </p>
+
+            <div
+              role="tablist"
+              aria-label={copy.download.windows.editionsLabel}
+              className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2"
+            >
+              {winEditions.map((edition, idx) => {
+                const selected = selectedWinEdition === edition.id;
+                return (
+                  <button
+                    key={edition.id}
+                    ref={(el) => {
+                      winEditionTabRefs.current[idx] = el;
+                    }}
+                    id={`win-edition-tab-${edition.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    aria-controls="windows-edition-panel"
+                    tabIndex={selected ? 0 : -1}
+                    onClick={() => handleSelectWinEdition(edition.id)}
+                    onKeyDown={(e) => handleWinEditionKeyDown(e, idx)}
+                    className="flex min-w-0 flex-col justify-between rounded-xl p-4 text-left transition-colors duration-200"
+                    style={{
+                      backgroundColor: selected
+                        ? "var(--surface-raised)"
+                        : "var(--surface)",
+                      border: selected
+                        ? "1px solid var(--accent)"
+                        : "1px solid var(--ui-border)",
+                    }}
+                  >
+                    <div>
+                      <div className="flex items-start gap-3">
+                        <LunariaMark
+                          variant={edition.id}
+                          className="h-10 w-10 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="title-3 text-[var(--text-primary)]">
+                            {edition.name}
+                          </div>
+                          <div
+                            className="caption-4 mono-tabular mt-0.5"
+                            style={{
+                              color: selected ? "var(--accent)" : "var(--text-muted)",
+                            }}
+                          >
+                            {edition.badge}
+                          </div>
+                        </div>
+                      </div>
+
+                      <p className="body-6 mt-3 text-[var(--text-secondary)]">
+                        {edition.summary}
+                      </p>
+                    </div>
+
+                    <div className="caption-4 mono-tabular mt-3 truncate text-[var(--text-muted)]">
+                      {edition.iconColorLabel} · {edition.stackLabel}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="caption-2 mt-3 text-[var(--text-muted)]">
+              {copy.download.windows.sideBySideNote}
+            </p>
+          </div>
+
+          <div
+            id="windows-edition-panel"
+            role="tabpanel"
+            aria-labelledby={`win-edition-tab-${selectedWinEdition}`}
+            className="mt-6 pt-6"
+            style={{ borderTop: "1px solid var(--hairline)" }}
+          >
+            {winEditionAssets.length > 0 && windowsRelease ? (
+              <div className="space-y-4">
+                <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+                  <div className="min-w-0">
+                    <div className="caption-4 text-[var(--text-muted)]">
+                      {activeWinEditionMeta.stackLabel}
+                    </div>
+                    <div className="title-3 mono-tabular mt-1 text-[var(--text-primary)]">
+                      {activeWinEditionMeta.name} · {windowsRelease.tagName}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:shrink-0 lg:justify-end">
+                    {winEditionAssets.map((asset) => (
+                      <a
+                        key={asset.fileName}
+                        href={asset.downloadUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={
+                          asset.kind === "installer"
+                            ? "btn-primary button-md inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-center no-underline sm:w-auto"
+                            : "btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-center no-underline sm:w-auto"
+                        }
+                      >
+                        <DownloadSimple size={17} aria-hidden="true" />
+                        <span>
+                          {asset.kind === "installer"
+                            ? copy.download.windows.installerLabel
+                            : copy.download.windows.portableLabel}{" "}
+                          ({asset.sizeFormatted})
+                        </span>
+                      </a>
+                    ))}
+
+                    <a
+                      href={windowsRelease.htmlUrl || GITHUB_RELEASES_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-center no-underline sm:w-auto"
+                    >
+                      <span>{copy.download.windows.buildFromSourceCta}</span>
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+
+                {winEditionAssets.some((a) => Boolean(a.sha256)) && (
+                  <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+                    {winEditionAssets
+                      .filter((a) => Boolean(a.sha256))
+                      .map((asset) => {
+                        const isCopied =
+                          winShaCopyStatus.fileName === asset.fileName &&
+                          winShaCopyStatus.state === "copied";
+                        const isFailed =
+                          winShaCopyStatus.fileName === asset.fileName &&
+                          winShaCopyStatus.state === "failed";
+                        return (
+                          <div
+                            key={`${asset.fileName}-sha`}
+                            className="lunaria-raised flex flex-col gap-2 rounded-xl p-2.5 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div className="min-w-0 flex-1 px-1.5 py-0.5">
+                              <div className="caption-4 truncate text-[var(--text-muted)]">
+                                {asset.fileName}
+                              </div>
+                              <div
+                                tabIndex={0}
+                                role="region"
+                                aria-label={`${asset.fileName} ${copy.download.shaLabel}`}
+                                className="mt-0.5 overflow-x-auto"
+                              >
+                                <code className="caption-4 mono-tabular whitespace-nowrap text-[var(--text-secondary)]">
+                                  {asset.sha256}
+                                </code>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyWinSha(asset.fileName, asset.sha256)}
+                              className="btn-secondary caption-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 sm:w-auto"
+                            >
+                              {isCopied ? (
+                                <Check
+                                  size={15}
+                                  aria-hidden="true"
+                                  className="text-[var(--accent)]"
+                                />
+                              ) : (
+                                <Copy size={15} aria-hidden="true" />
+                              )}
+                              <span>
+                                {isCopied
+                                  ? copy.download.copiedSha
+                                  : isFailed
+                                    ? copy.download.copyFailed
+                                    : copy.download.copySha}
+                              </span>
+                            </button>
+                          </div>
+                        );
+                      })}
+                    <span role="status" aria-live="polite" className="sr-only">
+                      {winShaAnnouncement}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="lunaria-raised rounded-xl p-4 sm:p-6">
+                <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+                  <div className="min-w-0 max-w-[680px]">
+                    <div className="flex items-center gap-3">
+                      <LunariaMark
+                        variant={selectedWinEdition}
+                        className="h-9 w-9 shrink-0"
+                      />
+                      <div>
+                        <h4 className="title-3 text-[var(--text-primary)]">
+                          {activeWinEditionMeta.name}
+                        </h4>
+                        <p className="caption-4 text-[var(--accent)]">
+                          {copy.download.windows.pendingEditionHeading}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="body-6 mt-3 text-[var(--text-secondary)]">
+                      {copy.download.windows.pendingEditionBody}
+                    </p>
+
+                    <div className="mt-4">
+                      <div className="caption-4 text-[var(--text-muted)]">
+                        {copy.download.buildLocallyLabel}
+                      </div>
+                      <div
+                        className="mt-1.5 flex flex-col gap-2 rounded-lg p-2.5 sm:flex-row sm:items-center sm:justify-between"
+                        style={{
+                          backgroundColor: "var(--surface)",
+                          border: "1px solid var(--hairline)",
+                        }}
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-1.5 py-1">
+                          <TerminalWindow
+                            size={15}
+                            aria-hidden="true"
+                            className="shrink-0 text-[var(--accent)]"
+                          />
+                          <code className="caption-4 mono-tabular whitespace-nowrap text-[var(--text-primary)]">
+                            {activeWinEditionMeta.buildCmd}
+                          </code>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleCopyWinBuildCmd}
+                          className="btn-secondary caption-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 sm:w-auto"
+                        >
+                          {winBuildCopyStatus === "copied" ? (
+                            <Check
+                              size={15}
+                              aria-hidden="true"
+                              className="text-[var(--accent)]"
+                            />
+                          ) : (
+                            <Copy size={15} aria-hidden="true" />
+                          )}
+                          <span>
+                            {winBuildCopyStatus === "copied"
+                              ? copy.download.copiedBuildCmd
+                              : winBuildCopyStatus === "failed"
+                                ? copy.download.copyFailed
+                                : copy.download.copyBuildCmd}
+                          </span>
+                        </button>
+                        <span role="status" aria-live="polite" className="sr-only">
+                          {winBuildAnnouncement}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-3 sm:flex-row lg:shrink-0 lg:flex-col lg:items-end">
+                    <a
+                      href={windowsRelease?.htmlUrl || GITHUB_RELEASES_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-center no-underline sm:w-auto"
+                    >
+                      <span>{copy.download.windows.buildFromSourceCta}</span>
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

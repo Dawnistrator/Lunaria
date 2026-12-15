@@ -35,6 +35,16 @@ export interface AndroidEditionCopy {
   summary: string;
 }
 
+export interface WindowsEditionCopy {
+  id: "standard" | "eclipse";
+  name: string;
+  badge: string;
+  iconColorLabel: string;
+  stackLabel: string;
+  buildCmd: string;
+  summary: string;
+}
+
 const en = {
   skipToContent: "Skip to main content",
   nav: {
@@ -290,14 +300,42 @@ const en = {
     ] as AndroidEditionCopy[],
     windows: {
       heading: "Lunaria for Windows (x64)",
-      badge: "Desktop · Rust + Slint + WASAPI",
+      badge: "Windows 10/11 · Standard & Eclipse",
+      editionsLabel: "Step 1: Choose Windows edition",
+      sideBySideNote:
+        "Both Windows editions install into separate %LOCALAPPDATA% folders without UAC elevation, share %APPDATA%\\Lunaria\\lunaria.db, and support zero-install portable mode via portable.flag.",
       description:
-        "Native offline Windows player with 64-bit f64 RBJ biquad DSP, WASAPI Shared/Exclusive routing, Lofty in-file tag editing, CUE sheets, and SQLite FTS5.",
+        "Pick Lunaria (Rust + Slint) or Lunaria Eclipse (Tauri v2 + React 19). Both share WASAPI Shared/Exclusive output, 64-bit f64 RBJ biquad DSP, Lofty atomic tag editing, CUE sheets, and SQLite FTS5.",
       installerLabel: "Download Installer",
       portableLabel: "Download Portable ZIP",
       comingSoonNote:
-        "Windows binary installers publish under win-v* tags on GitHub Releases, or build directly from desktop/ in the repository.",
+        "Windows installers and portable packages publish under win-v* tags on GitHub Releases, or build directly from desktop/ or desktop-eclipse/.",
       buildFromSourceCta: "View Windows releases on GitHub",
+      pendingEditionHeading: "Next Windows release pending for this edition",
+      pendingEditionBody:
+        "Pre-built packages for this edition publish with the upcoming win-v1.1.0 GitHub Release tag. You can check GitHub Releases or compile directly from source right now.",
+      editions: [
+        {
+          id: "standard",
+          name: "Lunaria",
+          badge: "Windows 10/11 x64 · Native Slint",
+          iconColorLabel: "Lunar Indigo",
+          stackLabel: "Rust + Slint 1.19 + WASAPI",
+          buildCmd: "cd desktop; cargo build --release -p lunaria-desktop",
+          summary:
+            "Single lightweight native executable featuring Material 3 styling, Windows SMTC & taskbar controls, optional 0-VRAM software renderer, and local Named Pipe Discord RPC.",
+        },
+        {
+          id: "eclipse",
+          name: "Lunaria Eclipse",
+          badge: "Windows 10/11 x64 · Dark Obsidian",
+          iconColorLabel: "Pure Black",
+          stackLabel: "Tauri v2 + React 19 + WASAPI",
+          buildCmd: "cd desktop-eclipse; npm run build; cd src-tauri; cargo build --release",
+          summary:
+            "Dark glass desktop shell with ephemeral WebView2 tray teardown, Enhanced LRC word sync, 10-band Bode EQ with per-device Auto-EQ, and Discord RPC.",
+        },
+      ] as WindowsEditionCopy[],
     },
   },
   faq: {
@@ -342,14 +380,14 @@ const en = {
       {
         question: "Is Lunaria free to inspect and build from source?",
         answer:
-          "Yes. Lunaria is released under the GNU GPL-3.0 license, with full source code for Android (14 Gradle modules covering Lunaria, Eclipse, and Classic) and Windows Desktop (desktop/) available at Dawnistrator/Lunaria on GitHub.",
+          "Yes. Lunaria is released under the GNU GPL-3.0 license, with full source code for Android (14 Gradle modules covering Lunaria, Eclipse, and Classic) and Windows Desktop (desktop/ for Slint and desktop-eclipse/ for Tauri v2) available at Dawnistrator/Lunaria on GitHub.",
       },
     ] as FaqEntry[],
   },
   footer: {
     ctaHeading: "Ready to keep your music collection offline?",
     ctaButton: "Download Lunaria v1.1.0",
-    note: "Built for Android (Kotlin, Jetpack Compose, Media3) and Windows (Rust, Slint, WASAPI). Released under GPL-3.0.",
+    note: "Built for Android (Kotlin, Jetpack Compose, Media3) and Windows (Rust, Slint, Tauri v2, WASAPI). Released under GPL-3.0.",
     backToTop: "Back to top ↑",
     metaSuffix: "GPL-3.0 open source",
     columns: {
@@ -370,11 +408,11 @@ const en = {
     backHome: "Back to Lunaria home",
     title: "Privacy Policy",
     subtitle: "Offline by architecture, verified on every compiled build.",
-    updated: "Effective with Android v1.1.0 & Windows v1.0.0",
+    updated: "Effective with Android v1.1.0 & Windows win-v1.0.0+",
     sections: [
       {
         heading: "1. Zero Network Access",
-        body: "All three Android editions of Lunaria (Standard, Eclipse, and Classic) omit android.permission.INTERNET and explicitly remove android.permission.ACCESS_NETWORK_STATE in AndroidManifest.xml. Lunaria for Windows compiles with zero HTTP, TLS, or socket client dependencies (verified with cargo tree --workspace). None of the apps can open sockets, transmit analytics, load remote album artwork, or contact external servers.",
+        body: "All three Android editions of Lunaria (Standard, Eclipse, and Classic) omit android.permission.INTERNET and explicitly remove android.permission.ACCESS_NETWORK_STATE in AndroidManifest.xml. On Windows, Lunaria (desktop/) compiles with zero HTTP, TLS, or tokio dependencies, and Lunaria Eclipse (desktop-eclipse/src-tauri/) passes CI audits confirming zero HTTP/TLS crates and zero tokio network features. None of the apps contact external servers.",
       },
       {
         heading: "2. Local Data Storage Only",
@@ -386,7 +424,7 @@ const en = {
       },
       {
         heading: "4. Independent Verification",
-        body: "You can inspect every published Android APK with Android Build Tools (aapt2 dump permissions), verify the Windows Cargo dependency tree (cargo tree --workspace), or review the full source code on GitHub before installing.",
+        body: "You can inspect every published Android APK with Android Build Tools (aapt2 dump permissions), verify the Windows Cargo dependency trees (cargo tree in desktop/ and desktop-eclipse/src-tauri/), or review the full source code on GitHub before installing.",
       },
     ],
   },
@@ -655,14 +693,42 @@ const id: Copy = {
     ] as AndroidEditionCopy[],
     windows: {
       heading: "Lunaria untuk Windows (x64)",
-      badge: "Desktop · Rust + Slint + WASAPI",
+      badge: "Windows 10/11 · Standard & Eclipse",
+      editionsLabel: "Langkah 1: Pilih edisi Windows",
+      sideBySideNote:
+        "Kedua edisi Windows terpasang di folder %LOCALAPPDATA% terpisah tanpa akses admin, berbagi database lokal %APPDATA%\\Lunaria\\lunaria.db, dan mendukung mode portabel melalui portable.flag.",
       description:
-        "Pemutar musik Windows offline native dengan DSP 64-bit f64 RBJ biquad, rute WASAPI Shared/Exclusive, editor tag Lofty, sheet CUE, dan indeks SQLite FTS5.",
+        "Pilih Lunaria (Rust + Slint) atau Lunaria Eclipse (Tauri v2 + React 19). Keduanya memakai mesin output WASAPI Shared/Exclusive, DSP 64-bit f64 RBJ biquad, editor tag Lofty, sheet CUE, dan SQLite FTS5.",
       installerLabel: "Unduh Installer",
       portableLabel: "Unduh ZIP Portabel",
       comingSoonNote:
-        "Installer biner Windows diterbitkan di bawah tag win-v* pada GitHub Releases, atau kompilasi langsung dari folder desktop/ di repositori.",
+        "Installer dan paket portabel Windows diterbitkan di bawah tag win-v* pada GitHub Releases, atau kompilasi langsung dari folder desktop/ maupun desktop-eclipse/.",
       buildFromSourceCta: "Lihat rilis Windows di GitHub",
+      pendingEditionHeading: "Menunggu rilis Windows berikutnya untuk edisi ini",
+      pendingEditionBody:
+        "Paket biner edisi ini akan diterbitkan bersamaan dengan tag GitHub Release win-v1.1.0. Anda dapat membuka GitHub Releases atau mengkompilasi langsung dari kode sumber sekarang.",
+      editions: [
+        {
+          id: "standard",
+          name: "Lunaria",
+          badge: "Windows 10/11 x64 · Slint Native",
+          iconColorLabel: "Lunar Indigo",
+          stackLabel: "Rust + Slint 1.19 + WASAPI",
+          buildCmd: "cd desktop; cargo build --release -p lunaria-desktop",
+          summary:
+            "Satu executable ringan bergaya Material 3 dengan kontrol SMTC & taskbar Windows, opsi perender software 0-VRAM, dan Discord RPC lokal via Named Pipe.",
+        },
+        {
+          id: "eclipse",
+          name: "Lunaria Eclipse",
+          badge: "Windows 10/11 x64 · Dark Obsidian",
+          iconColorLabel: "Pure Black",
+          stackLabel: "Tauri v2 + React 19 + WASAPI",
+          buildCmd: "cd desktop-eclipse; npm run build; cd src-tauri; cargo build --release",
+          summary:
+            "Antarmuka dark glass dengan siklus hidup tray WebView2 epifemer, sinkronisasi lirik kata demi kata Enhanced LRC, EQ 10-band Bode dengan Auto-EQ per perangkat, dan Discord RPC.",
+        },
+      ] as WindowsEditionCopy[],
     },
   },
   faq: {
@@ -707,14 +773,14 @@ const id: Copy = {
       {
         question: "Apakah Lunaria gratis dan terbuka kode sumbernya?",
         answer:
-          "Ya. Lunaria dirilis di bawah lisensi GNU GPL-3.0 dengan seluruh kode sumber Android (14 modul Gradle mencakup Lunaria, Eclipse, dan Classic) serta Windows Desktop (desktop/) tersedia terbuka di repositori GitHub Dawnistrator/Lunaria.",
+          "Ya. Lunaria dirilis di bawah lisensi GNU GPL-3.0 dengan seluruh kode sumber Android (14 modul Gradle mencakup Lunaria, Eclipse, dan Classic) serta Windows Desktop (desktop/ untuk Slint dan desktop-eclipse/ untuk Tauri v2) tersedia terbuka di repositori GitHub Dawnistrator/Lunaria.",
       },
     ] as FaqEntry[],
   },
   footer: {
     ctaHeading: "Siap menjaga koleksi musik Anda tetap offline?",
     ctaButton: "Unduh Lunaria v1.1.0",
-    note: "Dibangun untuk Android (Kotlin, Jetpack Compose, Media3) dan Windows (Rust, Slint, WASAPI). Dirilis di bawah lisensi GPL-3.0.",
+    note: "Dibangun untuk Android (Kotlin, Jetpack Compose, Media3) dan Windows (Rust, Slint, Tauri v2, WASAPI). Dirilis di bawah lisensi GPL-3.0.",
     backToTop: "Kembali ke atas ↑",
     metaSuffix: "Sumber terbuka GPL-3.0",
     columns: {
@@ -735,11 +801,11 @@ const id: Copy = {
     backHome: "Kembali ke beranda Lunaria",
     title: "Kebijakan Privasi",
     subtitle: "Offline sejak arsitektur dasar, dapat diverifikasi pada setiap rilis.",
-    updated: "Berlaku untuk Android v1.1.0 & Windows v1.0.0",
+    updated: "Berlaku untuk Android v1.1.0 & Windows win-v1.0.0+",
     sections: [
       {
         heading: "1. Nol Akses Jaringan",
-        body: "Ketiga edisi Lunaria di Android (Standard, Eclipse, dan Classic) tidak mendeklarasikan izin android.permission.INTERNET dan menghapus android.permission.ACCESS_NETWORK_STATE di AndroidManifest.xml. Lunaria untuk Windows dikompilasi tanpa pustaka klien HTTP, TLS, maupun socket (terverifikasi lewat cargo tree --workspace). Seluruh aplikasi ini tidak dapat membuka koneksi jaringan atau menghubungi server mana pun.",
+        body: "Ketiga edisi Lunaria di Android (Standard, Eclipse, dan Classic) tidak mendeklarasikan izin android.permission.INTERNET dan menghapus android.permission.ACCESS_NETWORK_STATE di AndroidManifest.xml. Di Windows, Lunaria (desktop/) dikompilasi tanpa pustaka HTTP, TLS, maupun tokio, dan Lunaria Eclipse (desktop-eclipse/src-tauri/) lolos audit CI dengan nol crate HTTP/TLS serta nol fitur jaringan tokio. Seluruh aplikasi ini tidak menghubungi server luar.",
       },
       {
         heading: "2. Penyimpanan Lokal di Perangkat",
@@ -751,7 +817,7 @@ const id: Copy = {
       },
       {
         heading: "4. Verifikasi Independen",
-        body: "Anda dapat memeriksa izin setiap APK rilis dengan Android Build Tools (aapt2 dump permissions), memeriksa dependensi Rust Windows (cargo tree --workspace), atau meninjau seluruh kode sumber secara terbuka di GitHub sebelum memasangnya.",
+        body: "Anda dapat memeriksa izin setiap APK rilis dengan Android Build Tools (aapt2 dump permissions), memeriksa pohon dependensi Cargo Windows (cargo tree di desktop/ dan desktop-eclipse/src-tauri/), atau meninjau seluruh kode sumber secara terbuka di GitHub sebelum memasangnya.",
       },
     ],
   },

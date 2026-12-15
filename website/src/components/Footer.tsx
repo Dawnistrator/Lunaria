@@ -15,10 +15,15 @@ import {
 
 interface FooterProps {
   latestTag?: string;
+  windowsTag?: string;
   hideFinalCta?: boolean;
 }
 
-export function Footer({ latestTag = "v1.1.0", hideFinalCta = false }: FooterProps) {
+export function Footer({
+  latestTag = "v1.1.0",
+  windowsTag = "win-v1.0.0",
+  hideFinalCta = false,
+}: FooterProps) {
   const { theme, copy } = useAppPreferences();
   const ctaLabel = copy.footer.ctaButton.replace(/v\d+\.\d+\.\d+/, latestTag);
 
@@ -89,7 +94,7 @@ export function Footer({ latestTag = "v1.1.0", hideFinalCta = false }: FooterPro
       <HalftoneWordmarkFooter
         wordmark="lunaria"
         label="Lunaria"
-        meta={`Android ${latestTag} · Windows win-v1.0.0 · ${copy.footer.metaSuffix}`}
+        meta={`Android ${latestTag} · Windows ${windowsTag} · ${copy.footer.metaSuffix}`}
         columns={columns}
         backToTop
         backToTopLabel={copy.footer.backToTop}

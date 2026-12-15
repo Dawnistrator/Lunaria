@@ -1,0 +1,49 @@
+[workspace]
+
+[package]
+name = "lunaria-eclipse"
+version = "1.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "GPL-3.0-only"
+build = "build.rs"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[dependencies]
+anyhow = "1"
+crossbeam-channel = "0.5"
+lunaria-audio = { path = "../../desktop/crates/lunaria-audio" }
+lunaria-db = { path = "../../desktop/crates/lunaria-db" }
+lunaria-dsp = { path = "../../desktop/crates/lunaria-dsp" }
+lunaria-model = { path = "../../desktop/crates/lunaria-model" }
+lunaria-scanner = { path = "../../desktop/crates/lunaria-scanner" }
+lunaria-tags = { path = "../../desktop/crates/lunaria-tags" }
+lunaria-win = { path = "../../desktop/crates/lunaria-win" }
+mcu-material-color = "0.2.3"
+rfd = { version = "0.18.0", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+window-vibrancy = "0.8"
+windows = { version = "0.62.2", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_System_ProcessStatus",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+  "Win32_UI_Controls",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+tauri-build = { version = "2" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

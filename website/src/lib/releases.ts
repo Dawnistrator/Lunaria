@@ -1,6 +1,7 @@
 import { cache } from "react";
 
 export type AndroidEditionId = "standard" | "eclipse" | "classic";
+export type WindowsEditionId = "standard" | "eclipse";
 
 export interface ApkAsset {
   edition: AndroidEditionId;
@@ -19,6 +20,7 @@ export interface ApkAsset {
 }
 
 export interface DesktopAsset {
+  edition: WindowsEditionId;
   kind: "installer" | "portable";
   label: string;
   fileName: string;
@@ -43,6 +45,7 @@ export interface DesktopReleaseInfo {
   publishedAt: string;
   htmlUrl: string;
   assets: DesktopAsset[];
+  editions: Record<WindowsEditionId, DesktopAsset[]>;
 }
 
 export interface ReleaseResult {
@@ -173,31 +176,39 @@ export const FALLBACK_RELEASE: ReleaseInfo = {
   },
 };
 
+const FALLBACK_WINDOWS_STANDARD_ASSETS: DesktopAsset[] = [
+  {
+    edition: "standard",
+    kind: "installer",
+    label: "Windows Installer",
+    fileName: "Lunaria-v1.0.0-windows-x64-setup.exe",
+    sizeBytes: 8020296,
+    sizeFormatted: formatBytes(8020296),
+    sha256: "35ed0d02e773e1d720bdfadf6bf99c0073f193c64ed7342cc4bad7e9e9bb4056",
+    downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/win-v1.0.0/Lunaria-v1.0.0-windows-x64-setup.exe",
+  },
+  {
+    edition: "standard",
+    kind: "portable",
+    label: "Portable ZIP",
+    fileName: "Lunaria-v1.0.0-windows-x64-portable.zip",
+    sizeBytes: 11186476,
+    sizeFormatted: formatBytes(11186476),
+    sha256: "61d282dee9575e349932b23fa2b93924d37ea3d847ab6d2647b3ad1fc7840a7b",
+    downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/win-v1.0.0/Lunaria-v1.0.0-windows-x64-portable.zip",
+  },
+];
+
 export const FALLBACK_WINDOWS_RELEASE: DesktopReleaseInfo = {
   tagName: "win-v1.0.0",
   name: "Lunaria Windows win-v1.0.0",
   publishedAt: "2026-11-28T00:36:50Z",
   htmlUrl: "https://github.com/Dawnistrator/Lunaria/releases/tag/win-v1.0.0",
-  assets: [
-    {
-      kind: "installer",
-      label: "Windows Installer",
-      fileName: "Lunaria-v1.0.0-windows-x64-setup.exe",
-      sizeBytes: 8020296,
-      sizeFormatted: formatBytes(8020296),
-      sha256: "35ed0d02e773e1d720bdfadf6bf99c0073f193c64ed7342cc4bad7e9e9bb4056",
-      downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/win-v1.0.0/Lunaria-v1.0.0-windows-x64-setup.exe",
-    },
-    {
-      kind: "portable",
-      label: "Portable ZIP",
-      fileName: "Lunaria-v1.0.0-windows-x64-portable.zip",
-      sizeBytes: 11186476,
-      sizeFormatted: formatBytes(11186476),
-      sha256: "61d282dee9575e349932b23fa2b93924d37ea3d847ab6d2647b3ad1fc7840a7b",
-      downloadUrl: "https://github.com/Dawnistrator/Lunaria/releases/download/win-v1.0.0/Lunaria-v1.0.0-windows-x64-portable.zip",
-    },
-  ],
+  assets: FALLBACK_WINDOWS_STANDARD_ASSETS,
+  editions: {
+    standard: FALLBACK_WINDOWS_STANDARD_ASSETS,
+    eclipse: [],
+  },
 };
 
 const EDITION_ABI_ORDER: Record<AndroidEditionId, string[]> = {
@@ -288,6 +299,19 @@ export function detectEdition(fileName: string): AndroidEditionId {
   if (lower.startsWith("lunaria-eclipse-")) return "eclipse";
   if (lower.startsWith("lunaria-classic-")) return "classic";
   return "standard";
+}
+
+export function detectWindowsEdition(fileName: string): WindowsEditionId {
+  return fileName.toLowerCase().startsWith("lunaria-eclipse-") ? "eclipse" : "standard";
+}
+
+function sortDesktopAssets(items: DesktopAsset[]): DesktopAsset[] {
+  return [...items].sort((a, b) => {
+    if (a.kind !== b.kind) {
+      return a.kind === "installer" ? -1 : 1;
+    }
+    return a.fileName.localeCompare(b.fileName);
+  });
 }
 
 function extractAbi(fileName: string): string {
@@ -409,7 +433,7 @@ export async function fetchLatestRelease(forceFresh = false): Promise<ReleaseRes
 
     const windowsRelease: DesktopReleaseInfo | null = windowsDto
       ? (() => {
-          const deskAssets: DesktopAsset[] = (windowsDto.assets ?? [])
+          const parsedDesktop: DesktopAsset[] = (windowsDto.assets ?? [])
             .filter(
               (a) =>
                 /\.(exe|zip)$/i.test(a.name) && isTrustedGitHubUrl(a.browser_download_url),
@@ -417,6 +441,7 @@ export async function fetchLatestRelease(forceFresh = false): Promise<ReleaseRes
             .map((asset) => {
               const isPortable = asset.name.toLowerCase().endsWith(".zip");
               return {
+                edition: detectWindowsEdition(asset.name),
                 kind: (isPortable ? "portable" : "installer") as "installer" | "portable",
                 label: isPortable ? "Portable ZIP" : "Windows Installer",
                 fileName: asset.name,
@@ -425,8 +450,15 @@ export async function fetchLatestRelease(forceFresh = false): Promise<ReleaseRes
                 sha256: windowsShaMap[asset.name] ?? "",
                 downloadUrl: asset.browser_download_url,
               };
-            })
-            .sort((a, b) => (a.kind === "installer" ? -1 : b.kind === "installer" ? 1 : 0));
+            });
+
+          const standardAssets = sortDesktopAssets(
+            parsedDesktop.filter((a) => a.edition === "standard"),
+          );
+          const eclipseAssets = sortDesktopAssets(
+            parsedDesktop.filter((a) => a.edition === "eclipse"),
+          );
+          const deskAssets = [...standardAssets, ...eclipseAssets];
 
           if (deskAssets.length === 0) return null;
           return {
@@ -437,6 +469,10 @@ export async function fetchLatestRelease(forceFresh = false): Promise<ReleaseRes
               ? windowsDto.html_url
               : GITHUB_RELEASES_URL,
             assets: deskAssets,
+            editions: {
+              standard: standardAssets,
+              eclipse: eclipseAssets,
+            },
           };
         })()
       : null;
