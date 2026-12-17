@@ -18,13 +18,17 @@ use lunaria_scanner::{
     ScanConfig, is_supported_audio_file, load_local_lyrics, scan_library, scan_single_audio_file,
 };
 use lunaria_tags::{CoverArtEdit, TagEditRequest, save_track_tags};
-use lunaria_win::{DiscordActivitySnapshot, DiscordRpcHost};
+use lunaria_win::{
+    DiscordActivitySnapshot, DiscordRpcHost, validate_discord_client_id, validate_discord_image_url,
+};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::backdrop::{EclipsePalette, extract_eclipse_palette};
 
 const ECLIPSE_UI_PREFS_FILE: &str = "eclipse_ui.json";
+/// Vinyl artwork shown in Discord when no custom image is saved.
+const ECLIPSE_DISCORD_IMAGE_URL: &str = "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif";
 const DISCORD_ACTIVITY_REASSERT_INTERVAL: Duration = Duration::from_secs(30);
 const DISCORD_ACTIVITY_SEEK_THRESHOLD_MS: u64 = 2_000;
 
@@ -407,7 +411,7 @@ impl DiscordActivitySync {
         let seek_drifted = snapshot.is_playing
             && snapshot.position_ms.abs_diff(expected_position_ms)
                 > DISCORD_ACTIVITY_SEEK_THRESHOLD_MS;
-        let reassert_due = self.last_sync_at.map_or(true, |last| {
+        let reassert_due = self.last_sync_at.is_none_or(|last| {
             now.saturating_duration_since(last) >= DISCORD_ACTIVITY_REASSERT_INTERVAL
         });
 
@@ -1011,7 +1015,7 @@ impl EclipseBackend {
                 (
                     Self::current_track_locked(&st),
                     st.ui_prefs.discord_show_codec,
-                    st.ui_prefs.discord_large_image_url.clone(),
+                    discord_image_or_vinyl(&st.ui_prefs.discord_large_image_url),
                     st.prefs.discord_rpc_enabled,
                 )
             })
@@ -1324,19 +1328,18 @@ fn load_eclipse_ui_prefs(data_dir: &Path) -> EclipseUiPrefs {
         .unwrap_or_default()
 }
 
-fn is_valid_discord_large_image_url(raw: &str) -> bool {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return true;
+fn discord_image_or_vinyl(saved_url: &str) -> String {
+    let saved_url = saved_url.trim();
+    if saved_url.is_empty() || validate_discord_image_url(saved_url).is_err() {
+        ECLIPSE_DISCORD_IMAGE_URL.to_owned()
+    } else {
+        saved_url.to_owned()
     }
-    let Some(remainder) = trimmed.strip_prefix("https://") else {
-        return false;
-    };
-    let authority = remainder
-        .split(|ch| matches!(ch, '/' | '?' | '#'))
-        .next()
-        .unwrap_or_default();
-    !authority.is_empty() && !trimmed.chars().any(char::is_whitespace)
+}
+
+#[cfg(test)]
+fn is_valid_discord_large_image_url(raw: &str) -> bool {
+    validate_discord_image_url(raw).is_ok()
 }
 
 fn save_eclipse_ui_prefs(data_dir: &Path, prefs: &EclipseUiPrefs) {
@@ -2248,12 +2251,11 @@ pub fn update_settings(
     state: State<'_, Arc<EclipseBackend>>,
     patch: UpdateSettingsPayload,
 ) -> Result<FullStateDto, String> {
-    if patch
-        .discord_large_image_url
-        .as_deref()
-        .is_some_and(|url| !is_valid_discord_large_image_url(url))
-    {
-        return Err("Discord large image URL must be a valid HTTPS URL".to_owned());
+    if let Some(url) = patch.discord_large_image_url.as_deref() {
+        validate_discord_image_url(url).map_err(str::to_owned)?;
+    }
+    if let Some(client_id) = patch.discord_client_id.as_deref() {
+        validate_discord_client_id(client_id).map_err(str::to_owned)?;
     }
 
     let mut discord_cfg: Option<(bool, String)> = None;
@@ -2555,13 +2557,22 @@ mod tests {
         snapshot.large_image_url = "https://example.com/updated.gif".to_owned();
         assert!(sync.should_send(&snapshot, start + Duration::from_millis(200)));
 
-        snapshot.position_ms = 10_200;
+        snapshot.large_image_url = "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif".to_owned();
         assert!(sync.should_send(&snapshot, start + Duration::from_millis(300)));
+
+        snapshot.large_image_url = "https://example.com/updated.gif".to_owned();
+        assert!(sync.should_send(&snapshot, start + Duration::from_millis(400)));
+
+        snapshot.large_image_url.clear();
+        assert!(sync.should_send(&snapshot, start + Duration::from_millis(500)));
+
+        snapshot.position_ms = 10_200;
+        assert!(sync.should_send(&snapshot, start + Duration::from_millis(600)));
 
         snapshot.position_ms = 40_200;
         assert!(sync.should_send(
             &snapshot,
-            start + Duration::from_millis(300) + DISCORD_ACTIVITY_REASSERT_INTERVAL
+            start + Duration::from_millis(600) + DISCORD_ACTIVITY_REASSERT_INTERVAL
         ));
     }
 
@@ -2743,8 +2754,8 @@ mod tests {
     }
 
     #[test]
-    fn eclipse_ui_prefs_round_trip_discord_large_image_url() {
-        let url = "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif";
+    fn eclipse_ui_prefs_round_trip_custom_gif() {
+        let url = "https://cdn.example.org/lunaria/animation.gif";
         let prefs = EclipseUiPrefs {
             discord_large_image_url: url.to_owned(),
             ..EclipseUiPrefs::default()
@@ -2753,13 +2764,45 @@ mod tests {
         let parsed: EclipseUiPrefs =
             serde_json::from_str(&serialized).expect("deserialize EclipseUiPrefs");
         assert_eq!(parsed.discord_large_image_url, url);
+        assert_eq!(
+            validate_discord_image_url(&parsed.discord_large_image_url),
+            Ok(())
+        );
+
+        let prefs_with_removed_keys = format!(
+            r#"{{"discord_large_image_url":"{url}","discord_cover_art_lookup_enabled":true,"discord_prefer_album_cover":true}}"#
+        );
+        let parsed: EclipseUiPrefs = serde_json::from_str(&prefs_with_removed_keys)
+            .expect("prefs saved by cover lookup test builds still load");
+        assert_eq!(parsed.discord_large_image_url, url);
     }
 
     #[test]
-    fn discord_large_image_url_accepts_https_and_blank_only() {
+    fn discord_uses_saved_image_and_falls_back_to_eclipse_vinyl() {
+        let custom = "https://media1.tenor.com/m/abc/cat.gif";
+        assert_eq!(discord_image_or_vinyl(custom), custom);
+        assert_eq!(discord_image_or_vinyl(" "), ECLIPSE_DISCORD_IMAGE_URL);
+        assert_eq!(
+            discord_image_or_vinyl("https://tenor.com/view/cat"),
+            ECLIPSE_DISCORD_IMAGE_URL
+        );
+        assert!(validate_discord_image_url(ECLIPSE_DISCORD_IMAGE_URL).is_ok());
+    }
+
+    #[test]
+    fn discord_large_image_url_requires_public_direct_image_url() {
         assert!(is_valid_discord_large_image_url(""));
         assert!(is_valid_discord_large_image_url(
             "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif"
+        ));
+        assert!(!is_valid_discord_large_image_url(
+            "https://example.org/share/album"
+        ));
+        assert!(!is_valid_discord_large_image_url(
+            "https://127.0.0.1/cover.gif"
+        ));
+        assert!(!is_valid_discord_large_image_url(
+            "https://nas.local/cover.gif"
         ));
         assert!(!is_valid_discord_large_image_url(
             "http://example.com/image.gif"

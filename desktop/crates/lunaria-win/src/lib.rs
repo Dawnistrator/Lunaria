@@ -15,6 +15,7 @@ mod taskbar_and_drop;
 
 pub use discord_rpc::{
     DEFAULT_DISCORD_CLIENT_ID, DiscordActivitySnapshot, DiscordRpcHost, DiscordRpcStatus,
+    validate_discord_client_id, validate_discord_image_url,
 };
 pub use error::WinError;
 pub use events::{MediaMetadataSnapshot, ShellCommand, is_supported_drop_or_open_path};
@@ -253,15 +254,7 @@ mod tests {
             payload["args"]["activity"]["timestamps"]["end"],
             1_700_000_300
         );
-        assert_eq!(
-            payload["args"]["activity"]["buttons"],
-            serde_json::json!([
-                {
-                    "label": "Download",
-                    "url": "https://dawnverse.web.id",
-                }
-            ])
-        );
+        assert!(payload["args"]["activity"].get("buttons").is_none());
 
         let eclipse_gif_url = "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif";
         let eclipse_snap = DiscordActivitySnapshot {
