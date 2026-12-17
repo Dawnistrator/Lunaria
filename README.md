@@ -14,10 +14,10 @@
 [![Windows](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6?style=flat-square&logo=windows&logoColor=white)](desktop/README.md)
 [![Rust](https://img.shields.io/badge/Rust-2024%20%C2%B7%20Slint%201.19-DEA584?style=flat-square&logo=rust&logoColor=white)](desktop/Cargo.toml)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21%20%C2%B7%20Compose%20M3%201.5-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
-[![Network](https://img.shields.io/badge/Network-Zero%20Permissions%20%2F%200%20HTTP%20Crates-141827?style=flat-square)](#5-privacy-by-architecture)
+[![Privacy](https://img.shields.io/badge/Privacy-No%20Accounts%20%C2%B7%20No%20Telemetry-141827?style=flat-square)](#5-privacy)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](LICENSE)
 
-No accounts, no cloud sync, and zero network telemetry. Just your FLAC, WAV, ALAC, and MP3 files, a transparent floating-point audio engine, and tactile **Lunar Indigo** interfaces that stay out of your way.
+No accounts, no cloud sync, and no telemetry. Just your FLAC, WAV, ALAC, and MP3 files, a transparent floating-point audio engine, and tactile **Lunar Indigo** interfaces that stay out of your way.
 
 </div>
 
@@ -125,10 +125,16 @@ flowchart LR
 
 ### 4. Native Windows Shell & Automatic Discord Rich Presence
 - **Full OS Integration (`lunaria-win`):** Windows SMTC Media Flyout & Lock Screen artwork/controls, System Tray (`Close to Tray` with `0 Hz` UI idle redraw), Taskbar `ITaskbarList3` preview buttons & progress bar, Explorer `WM_DROPFILES` drag-and-drop, and Single-Instance Named Pipe forwarding.
-- **Automatic Discord Rich Presence:** Enabled by default with a one-click **Discord RPC: On / Off** toggle in Settings. Connects strictly via local Windows Named Pipes (`\\.\pipe\discord-ipc-0..9`) to show active Track Title, Artist, and `Codec • Bitrate • Sample Rate` (`PLAY`/`PAUSE` sync with zero HTTP/network libraries). Lunaria Eclipse also accepts a [custom image or GIF URL](desktop-eclipse/README.md#discord-rich-presence), which Discord loads itself, and shows its animated vinyl when none is set.
+- **Automatic Discord Rich Presence:** Enabled by default with a one-click **Discord RPC: On / Off** toggle in Settings. Talks to the Discord app through local Windows Named Pipes (`\\.\pipe\discord-ipc-0..9`) to show active Track Title, Artist, and `Codec • Bitrate • Sample Rate` with `PLAY`/`PAUSE` sync. Lunaria Eclipse can also show the [album cover](desktop-eclipse/README.md#discord-rich-presence) (an online lookup, off by default), a custom image or GIF URL, or its animated vinyl.
 
-### 5. Privacy by Architecture
-Lunaria operates 100% locally across Windows and all three Android editions (`:app`, `:app-modern`, `:app-legacy`), and can be audited independently from every release build:
+### 5. Privacy
+Lunaria has no accounts, analytics, or telemetry, and your library stays on your device.
+
+- **Android (all three editions):** No internet permission, so the apps cannot go online.
+- **Lunaria for Windows:** No HTTP or TLS libraries.
+- **Lunaria Eclipse for Windows:** Goes online only if you turn on **Find album covers online** in Settings. It then sends the artist and album names of the playing song to MusicBrainz and checks Cover Art Archive for a cover. Audio, embedded artwork, and file paths are not sent.
+
+The Discord app loads the activity image from the internet itself. You can check the Android permissions and Windows dependencies:
 
 ```bash
 # Android: verify zero INTERNET / ACCESS_NETWORK_STATE permissions in any compiled APK
@@ -143,7 +149,7 @@ Push-Location desktop
 cargo tree --workspace --edges normal | Select-String -Pattern "reqwest|hyper|tokio|curl|ureq|surf|isahc|rustls|native-tls|openssl|h2|quinn|tungstenite"
 Pop-Location
 
-# Windows Eclipse (desktop-eclipse/src-tauri/): zero HTTP/TLS crates & zero tokio network features (0 matches)
+# Windows Eclipse (desktop-eclipse/src-tauri/): no bundled HTTP/TLS crates (0 matches); the optional cover lookup uses WinHTTP from Windows
 Push-Location desktop-eclipse/src-tauri
 cargo tree --edges normal | Select-String -Pattern "reqwest|hyper|curl|ureq|surf|isahc|rustls|native-tls|openssl|h2|quinn|tungstenite"
 cargo tree -i tokio -e features | Select-String -Pattern 'tokio feature "net"'

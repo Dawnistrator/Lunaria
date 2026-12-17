@@ -36,7 +36,7 @@ export default function OpenGraphImage() {
             Your local music, played bit for bit.
           </div>
           <div style={{ fontSize: "28px", color: "#B8C0D9", lineHeight: 1.35 }}>
-            32-bit float DSP, bit-perfect USB DAC output, and zero network permissions for Android &amp; Windows.
+            32-bit float DSP and bit-perfect USB DAC output for Android &amp; Windows. No accounts or telemetry.
           </div>
         </div>
 

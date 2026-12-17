@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     template: "%s | Lunaria",
   },
   description:
-    "An offline Android and Windows player for FLAC, WAV, ALAC, and MP3 libraries with a 32-bit float DSP chain, USB DAC bit-perfect output, and zero network permissions.",
+    "An offline Android and Windows player for FLAC, WAV, ALAC, and MP3 libraries with a 32-bit float DSP chain, USB DAC bit-perfect output, and no accounts or telemetry.",
   alternates: {
     canonical: "/",
   },
@@ -44,13 +44,13 @@ export const metadata: Metadata = {
     siteName: "Lunaria",
     title: "Lunaria: Offline Hi-Res Android & Windows Music Player",
     description:
-      "32-bit float DSP equalizer, bit-perfect USB DAC routing, in-file tag editing, and zero network permissions for local music libraries.",
+      "32-bit float DSP equalizer, bit-perfect USB DAC routing, and in-file tag editing for local music libraries, with no accounts or telemetry.",
   },
   twitter: {
     card: "summary_large_image",
     title: "Lunaria: Offline Hi-Res Android & Windows Music Player",
     description:
-      "Offline Hi-Res music player with 32-bit float DSP and zero network permissions.",
+      "Offline Hi-Res music player with 32-bit float DSP and no accounts or telemetry.",
   },
   robots: isPreview
     ? { index: false, follow: false }

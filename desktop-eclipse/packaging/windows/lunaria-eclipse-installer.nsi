@@ -6,7 +6,7 @@ Unicode True
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.1.2"
+  !define VERSION "1.1.3"
 !endif
 !ifndef OUT_FILE
   !define OUT_FILE "Lunaria-Eclipse-windows-x64-setup.exe"

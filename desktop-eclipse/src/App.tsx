@@ -105,6 +105,7 @@ export function App() {
             host_memory_mb: tick.host_memory_mb,
             webview_pid: tick.webview_pid,
             discord_status_label: tick.discord_status_label,
+            discord_cover_art_status: tick.discord_cover_art_status,
           },
         };
       });

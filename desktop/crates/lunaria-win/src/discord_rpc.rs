@@ -406,6 +406,19 @@ fn is_gif_media_host(hostname: &str) -> bool {
             .is_some_and(|number| number.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
+/// Cover Art Archive front-cover URLs have no file extension, so the general rules reject them.
+fn is_cover_art_archive_url(value: &str) -> bool {
+    value
+        .strip_prefix("https://coverartarchive.org/release-group/")
+        .and_then(|path| path.strip_suffix("/front-500"))
+        .is_some_and(|id| {
+            id.len() == 36
+                && id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
+        })
+}
+
 // Discord attachment CDN URLs can omit their expiring signature query in API fields.
 fn canonicalize_signed_discord_attachment_url(value: &str) -> Option<String> {
     let value = value.trim();
@@ -516,7 +529,8 @@ pub fn build_set_activity_payload(
     let small_text = clamp_discord_str(&snap.output_mode_label, "Lunaria Desktop", 128);
     let configured_large_image = snap.large_image_url.trim();
     let large_image = if !configured_large_image.is_empty()
-        && validate_discord_image_url(configured_large_image).is_ok()
+        && (validate_discord_image_url(configured_large_image).is_ok()
+            || is_cover_art_archive_url(configured_large_image))
     {
         canonicalize_signed_discord_attachment_url(configured_large_image)
             .unwrap_or_else(|| configured_large_image.to_owned())
@@ -964,8 +978,28 @@ mod tests {
     }
 
     #[test]
+    fn cover_art_archive_front_image_reaches_the_activity_payload() {
+        let cover_url = "https://coverartarchive.org/release-group/e7306fec-53a8-4e4c-8907-3f65c812a318/front-500";
+        let snapshot = DiscordActivitySnapshot {
+            has_track: true,
+            is_playing: true,
+            large_image_url: cover_url.to_owned(),
+            ..DiscordActivitySnapshot::default()
+        };
+        let payload = build_set_activity_payload(42, "test", &snapshot, 1_700_000_030);
+        assert_eq!(
+            payload["args"]["activity"]["assets"]["large_image"],
+            cover_url
+        );
+    }
+
+    #[test]
     fn blank_or_invalid_activity_image_uses_logo_asset() {
-        for image_url in ["", "https://example.org/share/page"] {
+        for image_url in [
+            "",
+            "https://example.org/share/page",
+            "https://coverartarchive.org/release-group/not-an-id/front-500",
+        ] {
             let snapshot = DiscordActivitySnapshot {
                 has_track: true,
                 is_playing: true,

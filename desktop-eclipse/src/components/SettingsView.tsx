@@ -694,7 +694,7 @@ export function SettingsView({
                 />
               </div>
               <p className="text-xs text-[var(--text-muted)]">
-                Communicates strictly over local Windows Named Pipes (discord-ipc-0..9) with zero HTTP/network calls.
+                Sends your activity to the Discord app on this PC over a local Windows Named Pipe.
               </p>
               <Badge>{host.discord_status_label}</Badge>
               <p className="text-[11px] text-[var(--text-muted)]">
@@ -703,6 +703,31 @@ export function SettingsView({
             </div>
 
             <div className="space-y-3 border-t border-[var(--line)] pt-3">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs text-[var(--text-primary)]">
+                    Find album covers online
+                  </span>
+                  <Switch
+                    aria-label="Find album covers online for Discord"
+                    aria-describedby="discord-cover-lookup-help"
+                    checked={settings.discord_cover_art_lookup_enabled}
+                    onCheckedChange={(v) =>
+                      onUpdateSettings({ discord_cover_art_lookup_enabled: v })
+                    }
+                  />
+                </div>
+                <p id="discord-cover-lookup-help" className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                  Uses the internet. While a song plays, Lunaria sends its artist and album names to MusicBrainz and
+                  checks Cover Art Archive for a cover. Audio, embedded artwork, and file paths stay on this PC. If no
+                  cover is found, Discord shows your image below or the Eclipse vinyl.
+                </p>
+                {settings.discord_cover_art_lookup_enabled && (
+                  <p className="text-[11px] text-[var(--text-muted)]" role="status">
+                    {host.discord_cover_art_status}
+                  </p>
+                )}
+              </div>
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs text-[var(--text-primary)]">
                   Show codec &amp; WASAPI quality badge

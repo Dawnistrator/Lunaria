@@ -184,6 +184,7 @@ export interface HostTelemetryDto {
   app_version: string;
   discord_rpc_enabled: boolean;
   discord_status_label: string;
+  discord_cover_art_status: string;
 }
 
 export interface SettingsDto {
@@ -202,6 +203,7 @@ export interface SettingsDto {
   discord_client_id: string;
   discord_large_image_url: string;
   discord_show_codec: boolean;
+  discord_cover_art_lookup_enabled: boolean;
   excluded_folders: string[];
 }
 
@@ -221,6 +223,7 @@ export interface UpdateSettingsPayload {
   discord_client_id?: string;
   discord_large_image_url?: string;
   discord_show_codec?: boolean;
+  discord_cover_art_lookup_enabled?: boolean;
 }
 
 export interface LyricWordDto {
@@ -273,6 +276,7 @@ export interface PlaybackTickDto {
   host_memory_mb: number;
   webview_pid: number;
   discord_status_label: string;
+  discord_cover_art_status: string;
 }
 
 export interface TagEditPayload {

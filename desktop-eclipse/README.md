@@ -1,6 +1,6 @@
 # Lunaria Eclipse for Windows (`desktop-eclipse/`)
 
-Offline dark obsidian Windows desktop player built with **Tauri v2**, **React 19**, **Tailwind CSS v4**, **Framer Motion**, and **shadcn/ui**. The opaque window uses a fixed dark palette. The Tauri backend reuses shared crates in `../desktop/crates/` and destroys the WebView2 window whenever you close it to the Windows System Tray.
+Dark obsidian Windows desktop player for local music, built with **Tauri v2**, **React 19**, **Tailwind CSS v4**, **Framer Motion**, and **shadcn/ui**. The opaque window uses a fixed dark palette. The Tauri backend reuses shared crates in `../desktop/crates/` and destroys the WebView2 window whenever you close it to the Windows System Tray.
 
 ## Ephemeral WebView2 Lifecycle
 
@@ -31,7 +31,23 @@ Eclipse follows the [default ytm-rs preset](https://github.com/grapedjuice/ytm-r
 
 ## Discord Rich Presence
 
-Set the large image in **Settings** by pasting a direct image or GIF URL into **Discord Large Image URL**. If the field is empty, Discord shows the animated Lunaria Eclipse vinyl. Album covers are not uploaded or looked up online.
+Discord shows the first image available:
+
+1. The album cover, if **Find album covers online** is on and a cover is found.
+2. Your own image or GIF from **Discord Large Image URL**.
+3. The animated Lunaria Eclipse vinyl.
+
+### Album covers
+
+**Find album covers online** is off by default. When it is on, Lunaria looks up the playing album while Discord is connected:
+
+- It sends the artist and album names to [MusicBrainz](https://musicbrainz.org), then asks [Cover Art Archive](https://coverartarchive.org) whether the matching album has a front cover. Both services can see your IP address, as with any web request.
+- It gives Discord the Cover Art Archive link, and Discord loads the image.
+- It does not upload audio, embedded artwork, or file paths.
+
+Songs need artist and album tags. Albums missing from MusicBrainz, or without a cover there, use your own image or the vinyl. You can add missing covers through the MusicBrainz website. Found covers are remembered until you close Lunaria Eclipse.
+
+### Custom image or GIF
 
 The URL must meet these rules:
 
@@ -90,5 +106,5 @@ Push-Location desktop-eclipse/src-tauri; cargo run --no-default-features; Pop-Lo
 ## Packaging & Releases
 
 - **NSIS Per-User Installer:** [`packaging/windows/lunaria-eclipse-installer.nsi`](packaging/windows/lunaria-eclipse-installer.nsi) installs into `%LOCALAPPDATA%\Programs\Lunaria Eclipse` without UAC elevation, creates Start Menu/Desktop shortcuts, registers `HKCU` `OpenWithProgids` associations for `LunariaEclipse.AudioFile`, and cleans up shortcuts, associations, and `HKCU\...\Run\LunariaEclipse` on uninstall.
-- **GitHub Actions CI:** [`../.github/workflows/release-windows.yml`](../.github/workflows/release-windows.yml) builds both **Lunaria Standard** and **Lunaria Eclipse** for `x86_64-pc-windows-msvc` on `win-*` tags, verifies zero HTTP/TLS dependencies (`cargo tree`), runs Clippy (`CARGO_BUILD_WARNINGS=deny`) and tests, and publishes installers, portable ZIPs (`portable.flag`), and `SHA256SUMS.txt`.
+- **GitHub Actions CI:** [`../.github/workflows/release-windows.yml`](../.github/workflows/release-windows.yml) builds both **Lunaria Standard** and **Lunaria Eclipse** for `x86_64-pc-windows-msvc` on `win-*` tags, checks for bundled HTTP/TLS crates (`cargo tree`), runs Clippy (`CARGO_BUILD_WARNINGS=deny`) and tests, and publishes installers, portable ZIPs (`portable.flag`), and `SHA256SUMS.txt`.
 - **Eclipse-only releases:** `eclipse-win-v*` tags (for example `eclipse-win-v1.1.2`) are published manually and do not trigger the workflow. Builds made with the GNU toolchain must ship `WebView2Loader.dll` beside the executable; pass its path to `makensis` with `/DWEBVIEW2_DLL`.
