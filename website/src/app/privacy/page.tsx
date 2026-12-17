@@ -4,7 +4,7 @@ import { PrivacyContent } from "@/components/PrivacyContent";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "Lunaria declares zero network permissions on Android and compiles with zero HTTP dependencies on Windows, storing all library metadata locally.",
+    "Lunaria stores library metadata locally, with no accounts or telemetry. Lunaria Eclipse for Windows can look up album covers online if you turn it on.",
   alternates: {
     canonical: "/privacy",
   },
@@ -13,13 +13,13 @@ export const metadata: Metadata = {
     url: "/privacy",
     title: "Privacy Policy | Lunaria",
     description:
-      "Offline by architecture on Android and Windows: zero network permissions, zero telemetry, verified on every CI build.",
+      "No accounts or telemetry. Your library stays on your device, and the only online feature is off by default.",
   },
   twitter: {
     card: "summary_large_image",
     title: "Privacy Policy | Lunaria",
     description:
-      "Offline by architecture: zero network permissions and local-only storage.",
+      "No accounts or telemetry, and your library stays on your device.",
   },
 };
 

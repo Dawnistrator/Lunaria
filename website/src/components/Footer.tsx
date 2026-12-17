@@ -50,7 +50,7 @@ export function Footer({
         title: copy.footer.columns.trust,
         links: [
           { label: copy.footer.links.privacy, href: "/privacy" },
-          { label: copy.footer.links.zeroNetwork, href: "/#privacy" },
+          { label: copy.footer.links.privacyChecks, href: "/#privacy" },
           { label: copy.footer.links.license, href: GITHUB_LICENSE_URL, external: true },
         ],
       },

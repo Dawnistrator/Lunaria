@@ -35,7 +35,7 @@ export default async function HomePage() {
           priceCurrency: "USD",
         },
         description:
-          "Offline Hi-Res music player for Android and Windows supporting FLAC, WAV, ALAC, and MP3 files with floating-point RBJ biquad DSP, bit-perfect output routing, and zero network permissions.",
+          "Offline Hi-Res music player for Android and Windows supporting FLAC, WAV, ALAC, and MP3 files with floating-point RBJ biquad DSP, bit-perfect output routing, and no accounts or telemetry.",
       },
       {
         "@type": "FAQPage",

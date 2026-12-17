@@ -187,7 +187,8 @@ jobs:
           npm run build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Zero-HTTP Privacy Audit
+      # Covers bundled crates only. The opt-in Discord cover lookup calls WinHTTP from Windows.
+      - name: HTTP Crate Audit
         working-directory: desktop-eclipse/src-tauri
         run: |
           $ErrorActionPreference = "Stop"
@@ -203,7 +204,7 @@ jobs:
             Write-Error "tokio network feature detected in Lunaria Eclipse dependency tree:`n$($tokioNet -join "`n")"
             exit 1
           }
-          Write-Host "Zero-HTTP audit passed (0 HTTP/TLS crates, 0 tokio net features)."
+          Write-Host "HTTP crate audit passed (0 HTTP/TLS crates, 0 tokio net features)."
 
       - name: Formatting & Strict Clippy Gate
         working-directory: desktop-eclipse/src-tauri
@@ -315,7 +316,7 @@ jobs:
           $notes = @'
           ## Which Windows Edition Should I Download?
 
-          Both Windows editions run strictly offline with **WASAPI Shared / Exclusive** output, 64-bit RBJ biquad DSP, SQLite FTS5 indexing, `lofty` atomic tag editing, and local Windows Named Pipe Discord Rich Presence (verified for zero HTTP/TLS dependencies).
+          Both Windows editions play local files with **WASAPI Shared / Exclusive** output, 64-bit RBJ biquad DSP, SQLite FTS5 indexing, `lofty` atomic tag editing, and Discord Rich Presence over a local Named Pipe. Lunaria Eclipse can look up album covers online for Discord; this is off by default.
 
           | Edition | UI Stack & Highlights | Installer (`%LOCALAPPDATA%`) | Portable ZIP |
           | :--- | :--- | :--- | :--- |

@@ -1,7 +1,7 @@
 # Lunaria Web Design System
 
 ## Direction
-- **Product:** Offline Hi-Res Android and Windows music player for local FLAC, WAV, ALAC, and MP3 libraries with a 32-bit float DSP chain, bit-perfect USB DAC output, and zero network permissions.
+- **Product:** Offline Hi-Res Android and Windows music player for local FLAC, WAV, ALAC, and MP3 libraries with a 32-bit float DSP chain, bit-perfect USB DAC output, and no accounts or telemetry.
 - **Character:** Calm, exact, tactile (audio studio instrumentation rather than generic SaaS).
 - **World:** Dark obsidian slate tinted toward deep studio indigo (`#0D101B`) anchored by Lunaria's native seed color (`#32428A`), paired with a crisp daytime light slate mode (`#F5F7FC`).
 - **Moments:**

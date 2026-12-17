@@ -68,10 +68,10 @@ const en = {
   hero: {
     headline: "Your local music,\nplayed bit for bit.",
     subheadline:
-      "An offline Android player for FLAC, WAV, ALAC, and MP3 libraries with a 32-bit float DSP chain, USB DAC bit-perfect output, and zero network permissions.",
+      "An offline Android player for FLAC, WAV, ALAC, and MP3 libraries with a 32-bit float DSP chain, USB DAC bit-perfect output, and no internet permission.",
     primaryCta: "Download Lunaria v1.1.0",
     secondaryCta: "View source on GitHub",
-    proofLine: "Android 6.0+ (3 editions) · Windows 10/11 · 0 network access · GPL-3.0 open source",
+    proofLine: "Android 6.0+ (3 editions) · Windows 10/11 · No accounts or telemetry · GPL-3.0 open source",
     heroImageAlt: "Lunaria Now Playing screen playing Paradise by Coldplay with album cover colors and seekbar",
   },
   signal: {
@@ -221,29 +221,29 @@ const en = {
     ],
   },
   tagline: {
-    lines: ["Music you already own", "deserves a player that never phones home."],
+    lines: ["Music you already own", "deserves a player with no accounts or tracking."],
   },
   privacy: {
-    sectionLabel: "Privacy by architecture",
-    heading: "Zero network permissions in debug and release builds.",
-    body: "All three Android editions of Lunaria (Standard, Eclipse, and Classic) declare neither INTERNET nor ACCESS_NETWORK_STATE in AndroidManifest.xml, and Lunaria for Windows compiles with zero HTTP dependencies. There are no analytics SDKs, no crash reporters, no account prompts, and no telemetry endpoints anywhere in the codebase.",
+    sectionLabel: "Privacy",
+    heading: "No accounts, no analytics, no telemetry.",
+    body: "All three Android editions of Lunaria (Standard, Eclipse, and Classic) declare neither INTERNET nor ACCESS_NETWORK_STATE in AndroidManifest.xml. Lunaria Eclipse for Windows has one optional online feature: it can look up album covers for Discord through MusicBrainz. It is off by default. No edition includes analytics SDKs, crash reporters, or account prompts.",
     verifyLabel: "Verify any release APK yourself with Android Build Tools:",
     verifyCommand: "aapt2 dump permissions Lunaria-v1.1.0-arm64-v8a.apk",
     copyCmd: "Copy command",
     copiedCmd: "Command copied",
     copyFailed: "Clipboard blocked, copy manually",
     policyLink: "Read full privacy notes",
-    checklistTitle: "Verified zero-network architecture",
+    checklistTitle: "What you can check",
     checklist: [
       "android.permission.INTERNET (never declared on Android)",
       "android.permission.ACCESS_NETWORK_STATE (explicitly removed)",
-      "Zero HTTP/TLS crates in Lunaria for Windows (cargo tree verified)",
+      "Online cover lookup in Lunaria Eclipse for Windows (off by default)",
     ],
   },
   download: {
     sectionLabel: "Signed GitHub releases",
     heading: "Download Lunaria for Android.",
-    lead: "Pick your preferred Android edition first, then download the APK signed with the Dawn Studio release key, verified by aapt2 for zero network permissions, and paired with SHA-256 checksums.",
+    lead: "Pick your preferred Android edition first, then download the APK signed with the Dawn Studio release key, checked with aapt2 for internet permissions, and paired with SHA-256 checksums.",
     checkLatest: "Check latest release",
     checkingLatest: "Checking GitHub...",
     sourceLive: "Synced with GitHub Releases",
@@ -353,9 +353,9 @@ const en = {
           "Download arm64-v8a for almost every 64-bit Android phone released in the last eight years (the smallest APK download). For older 32-bit Android 6.0+ phones or DAPs running Lunaria Classic, pick armeabi-v7a. Choose universal if you are unsure of your CPU architecture.",
       },
       {
-        question: "Does Lunaria really use zero internet permissions?",
+        question: "Does Lunaria connect to the internet?",
         answer:
-          "Yes. Debug and release manifests across all three Android editions omit INTERNET and explicitly strip ACCESS_NETWORK_STATE via manifest merger rules, and Lunaria for Windows compiles with zero HTTP/TLS crates. You can verify compiled APKs locally with aapt2 dump permissions before installing.",
+          "Not on Android: all three editions omit INTERNET and strip ACCESS_NETWORK_STATE, which you can check with aapt2 dump permissions before installing. Lunaria for Windows has no online features. Lunaria Eclipse for Windows goes online only if you turn on album covers for Discord. It then sends the artist and album names of the playing song to MusicBrainz and checks Cover Art Archive for a cover. On Windows, the Discord app loads the activity image from the internet itself.",
       },
       {
         question: "Which audio formats work on older Android versions?",
@@ -399,7 +399,7 @@ const en = {
       github: "GitHub Repository",
       releases: "Releases",
       privacy: "Privacy Policy",
-      zeroNetwork: "Zero-network proof",
+      privacyChecks: "Privacy Checks",
       license: "GPL-3.0 License",
       issues: "Report an Issue",
     },
@@ -407,12 +407,12 @@ const en = {
   privacyPage: {
     backHome: "Back to Lunaria home",
     title: "Privacy Policy",
-    subtitle: "Offline by architecture, verified on every compiled build.",
-    updated: "Effective with Android v1.1.0 & Windows win-v1.0.0+",
+    subtitle: "Your library stays on your device. The only online feature is optional and off by default.",
+    updated: "Effective with Android v1.1.0, Windows win-v1.0.0+, and Lunaria Eclipse for Windows 1.1.3",
     sections: [
       {
-        heading: "1. Zero Network Access",
-        body: "All three Android editions of Lunaria (Standard, Eclipse, and Classic) omit android.permission.INTERNET and explicitly remove android.permission.ACCESS_NETWORK_STATE in AndroidManifest.xml. On Windows, Lunaria (desktop/) compiles with zero HTTP, TLS, or tokio dependencies, and Lunaria Eclipse (desktop-eclipse/src-tauri/) passes CI audits confirming zero HTTP/TLS crates and zero tokio network features. None of the apps contact external servers.",
+        heading: "1. Internet Access",
+        body: "All three Android editions of Lunaria (Standard, Eclipse, and Classic) omit android.permission.INTERNET and explicitly remove android.permission.ACCESS_NETWORK_STATE in AndroidManifest.xml, so they cannot go online. Lunaria for Windows has no online features. Lunaria Eclipse for Windows has an optional setting, Find album covers online, which is off by default. When you turn it on, Lunaria Eclipse sends the artist and album names of the playing song to MusicBrainz and checks Cover Art Archive for a cover while Discord is connected. These services can see your IP address. Audio, embedded artwork, and file paths are not sent. If you use Discord Rich Presence on Windows, the song details go to the Discord app on your PC, and Discord loads the activity image and shows your activity under its own privacy policy.",
       },
       {
         heading: "2. Local Data Storage Only",
@@ -461,10 +461,10 @@ const id: Copy = {
   hero: {
     headline: "Musik lokal Anda,\ndiputar apa adanya.",
     subheadline:
-      "Pemutar musik Android offline untuk koleksi FLAC, WAV, ALAC, dan MP3 dengan mesin DSP 32-bit float, output USB DAC bit-perfect, serta nol izin internet.",
+      "Pemutar musik Android offline untuk koleksi FLAC, WAV, ALAC, dan MP3 dengan mesin DSP 32-bit float, output USB DAC bit-perfect, serta tanpa izin internet.",
     primaryCta: "Unduh Lunaria v1.1.0",
     secondaryCta: "Lihat kode di GitHub",
-    proofLine: "Android 6.0+ (3 edisi) · Windows 10/11 · 0 akses jaringan · Lisensi GPL-3.0",
+    proofLine: "Android 6.0+ (3 edisi) · Windows 10/11 · Tanpa akun & telemetri · Lisensi GPL-3.0",
     heroImageAlt: "Tampilan layar Now Playing Lunaria memutar lagu Paradise dari Coldplay dengan warna dinamis sampul album",
   },
   signal: {
@@ -614,29 +614,29 @@ const id: Copy = {
     ],
   },
   tagline: {
-    lines: ["Musik yang sudah Anda miliki", "layak diputar tanpa aplikasi yang menghubungi server luar."],
+    lines: ["Musik yang sudah Anda miliki", "layak diputar tanpa akun dan tanpa pelacakan."],
   },
   privacy: {
-    sectionLabel: "Privasi lewat arsitektur",
-    heading: "Nol izin jaringan pada build debug maupun release.",
-    body: "Ketiga edisi Lunaria Android (Standard, Eclipse, dan Classic) tidak mendeklarasikan izin INTERNET dan menghapus ACCESS_NETWORK_STATE secara eksplisit di AndroidManifest.xml, sementara Lunaria untuk Windows dikompilasi tanpa pustaka HTTP apa pun. Tidak ada SDK analitik, pelapor crash, akun login, atau koneksi keluar di seluruh kode aplikasi.",
+    sectionLabel: "Privasi",
+    heading: "Tanpa akun, analitik, dan telemetri.",
+    body: "Ketiga edisi Lunaria Android (Standard, Eclipse, dan Classic) tidak mendeklarasikan izin INTERNET dan menghapus ACCESS_NETWORK_STATE secara eksplisit di AndroidManifest.xml. Lunaria Eclipse untuk Windows punya satu fitur online opsional, yaitu mencari sampul album untuk Discord lewat MusicBrainz. Fitur ini mati secara default. Tidak ada SDK analitik, pelapor crash, atau akun login di semua edisi.",
     verifyLabel: "Verifikasi APK rilis mana pun memakai Android Build Tools:",
     verifyCommand: "aapt2 dump permissions Lunaria-v1.1.0-arm64-v8a.apk",
     copyCmd: "Salin perintah",
     copiedCmd: "Perintah disalin",
     copyFailed: "Clipboard diblokir, salin manual",
     policyLink: "Baca catatan privasi lengkap",
-    checklistTitle: "Arsitektur nol jaringan terverifikasi",
+    checklistTitle: "Yang bisa Anda periksa",
     checklist: [
       "android.permission.INTERNET (tidak pernah dideklarasikan di Android)",
       "android.permission.ACCESS_NETWORK_STATE (dihapus eksplisit)",
-      "Nol crate HTTP/TLS pada Lunaria Windows (terverifikasi cargo tree)",
+      "Pencarian sampul online di Lunaria Eclipse Windows (mati secara default)",
     ],
   },
   download: {
     sectionLabel: "Rilis GitHub bertanda tangan",
     heading: "Unduh Lunaria untuk Android.",
-    lead: "Pilih edisi Android yang sesuai dengan perangkat Anda terlebih dahulu, lalu unduh APK bertanda tangan resmi Dawn Studio yang sudah diperiksa aapt2 untuk nol izin internet serta dilengkapi checksum SHA-256.",
+    lead: "Pilih edisi Android yang sesuai dengan perangkat Anda terlebih dahulu, lalu unduh APK bertanda tangan resmi Dawn Studio yang izin internetnya sudah diperiksa dengan aapt2 serta dilengkapi checksum SHA-256.",
     checkLatest: "Periksa rilis terbaru",
     checkingLatest: "Memeriksa GitHub...",
     sourceLive: "Tersinkronisasi dengan GitHub Releases",
@@ -746,9 +746,9 @@ const id: Copy = {
           "Pilih arm64-v8a untuk hampir semua ponsel Android 64-bit keluaran delapan tahun terakhir (ukuran file APK paling ringkas). Untuk ponsel 32-bit Android 6.0+ atau DAP yang memakai Lunaria Classic, pilih armeabi-v7a. Pilih universal jika belum yakin dengan arsitektur CPU perangkat Anda.",
       },
       {
-        question: "Apakah Lunaria benar-benar tidak memiliki izin akses internet?",
+        question: "Apakah Lunaria terhubung ke internet?",
         answer:
-          "Ya. Manifest debug maupun release di ketiga edisi Android tidak meminta INTERNET dan secara eksplisit menghapus ACCESS_NETWORK_STATE, sementara Lunaria untuk Windows dikompilasi tanpa pustaka jaringan. Anda dapat membuktikannya langsung pada file APK memakai perintah aapt2 dump permissions.",
+          "Di Android tidak: ketiga edisi tidak meminta INTERNET dan menghapus ACCESS_NETWORK_STATE, yang bisa Anda periksa dengan aapt2 dump permissions sebelum memasang. Lunaria untuk Windows tidak punya fitur online. Lunaria Eclipse untuk Windows hanya memakai internet jika Anda menyalakan sampul album untuk Discord. Nama artis dan album dari lagu yang diputar lalu dikirim ke MusicBrainz, dan sampulnya dicek di Cover Art Archive. Di Windows, aplikasi Discord memuat sendiri gambar aktivitas dari internet.",
       },
       {
         question: "Format audio apa saja yang didukung pada Android versi lama?",
@@ -792,7 +792,7 @@ const id: Copy = {
       github: "Repositori GitHub",
       releases: "Rilis",
       privacy: "Kebijakan Privasi",
-      zeroNetwork: "Bukti nol jaringan",
+      privacyChecks: "Cek Privasi",
       license: "Lisensi GPL-3.0",
       issues: "Laporkan Masalah",
     },
@@ -800,12 +800,12 @@ const id: Copy = {
   privacyPage: {
     backHome: "Kembali ke beranda Lunaria",
     title: "Kebijakan Privasi",
-    subtitle: "Offline sejak arsitektur dasar, dapat diverifikasi pada setiap rilis.",
-    updated: "Berlaku untuk Android v1.1.0 & Windows win-v1.0.0+",
+    subtitle: "Koleksi Anda tetap di perangkat. Satu-satunya fitur online bersifat opsional dan mati secara default.",
+    updated: "Berlaku untuk Android v1.1.0, Windows win-v1.0.0+, dan Lunaria Eclipse untuk Windows 1.1.3",
     sections: [
       {
-        heading: "1. Nol Akses Jaringan",
-        body: "Ketiga edisi Lunaria di Android (Standard, Eclipse, dan Classic) tidak mendeklarasikan izin android.permission.INTERNET dan menghapus android.permission.ACCESS_NETWORK_STATE di AndroidManifest.xml. Di Windows, Lunaria (desktop/) dikompilasi tanpa pustaka HTTP, TLS, maupun tokio, dan Lunaria Eclipse (desktop-eclipse/src-tauri/) lolos audit CI dengan nol crate HTTP/TLS serta nol fitur jaringan tokio. Seluruh aplikasi ini tidak menghubungi server luar.",
+        heading: "1. Akses Internet",
+        body: "Ketiga edisi Lunaria di Android (Standard, Eclipse, dan Classic) tidak mendeklarasikan izin android.permission.INTERNET dan menghapus android.permission.ACCESS_NETWORK_STATE di AndroidManifest.xml, sehingga tidak bisa mengakses internet. Lunaria untuk Windows tidak punya fitur online. Lunaria Eclipse untuk Windows punya pengaturan opsional bernama Find album covers online yang mati secara default. Jika dinyalakan, Lunaria Eclipse mengirim nama artis dan album dari lagu yang diputar ke MusicBrainz dan mengecek sampulnya di Cover Art Archive selama Discord terhubung. Kedua layanan itu dapat melihat alamat IP Anda. Audio, sampul di dalam file, dan lokasi file tidak dikirim. Jika Anda memakai Discord Rich Presence di Windows, detail lagu dikirim ke aplikasi Discord di PC Anda, lalu Discord memuat gambar aktivitas dan menampilkan aktivitas Anda sesuai kebijakan privasinya.",
       },
       {
         heading: "2. Penyimpanan Lokal di Perangkat",
