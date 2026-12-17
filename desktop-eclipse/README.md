@@ -16,7 +16,8 @@ Closing the window (`X`, `WM_CLOSE`, or the **Tray** button) keeps the Rust audi
 | Layer | File(s) | Responsibility |
 | :--- | :--- | :--- |
 | **Tauri Host & Tray Lifecycle** | [`src-tauri/src/main.rs`](src-tauri/src/main.rs) | Single instance (`LunariaEclipseTauriV1`), `lunaria-art` protocol handler, `eclipse-tray` icon and context menu, isolated WebView2 `data_directory`, `CloseRequested -> destroy()`, 2.5s `msedgewebview2.exe` watchdog, background telemetry loop |
-| **Audio, Library & IPC Backend** | [`src-tauri/src/backend.rs`](src-tauri/src/backend.rs) | Wraps `PlaybackEngine`, `DspConfigStore`, `BiquadDspEngine` Bode curve evaluation, `LibraryDb`, `scan_library`, `save_track_tags` (File-Lock Handover), AutoEQ `.txt` import, per-device EQ profiles, folder exclusion rules, artwork cache maintenance, Win32 startup registration (`HKCU\...\Run`), `DiscordRpcHost`, and 42 Tauri commands |
+| **Audio, Library & IPC Backend** | [`src-tauri/src/backend.rs`](src-tauri/src/backend.rs) | Wraps `PlaybackEngine`, `DspConfigStore`, `BiquadDspEngine` Bode curve evaluation, `LibraryDb`, `scan_library`, `save_track_tags` (File-Lock Handover), AutoEQ `.txt` import, per-device EQ profiles, folder exclusion rules, artwork cache maintenance, Win32 startup registration (`HKCU\...\Run`), `DiscordRpcHost`, and 43 Tauri commands |
+| **Stream Overlay** | [`src-tauri/src/stream_overlay.rs`](src-tauri/src/stream_overlay.rs), [`src-tauri/src/overlay/`](src-tauri/src/overlay/) | Opt-in HTTP server on `127.0.0.1:38400` built on `std::net`, plus the HTML, CSS, and JS for the three now-playing designs |
 | **Windows Window & Palette** | [`src-tauri/src/backdrop.rs`](src-tauri/src/backdrop.rs) | Keeps the native window opaque, applies DWM dark mode and rounded corners, and extracts the cover-derived HCT palette |
 | **Build Script & Loader Copy** | [`src-tauri/build.rs`](src-tauri/build.rs) | Runs `tauri_build::build()` and copies `src-tauri/vendor/WebView2Loader.dll` beside GNU builds (MSVC links `WebView2LoaderStatic.lib` statically) |
 | **React + Tailwind + Framer UI** | [`src/App.tsx`](src/App.tsx), [`src/components/`](src/components/), [`src/lib/tauri.ts`](src/lib/tauri.ts) | Frameless opaque titlebar, animated sidebar (`layoutId`), Library (Songs/Albums/Artists/Smart Lists), Folders, 10-band Canvas Bode Equalizer + Per-Device Auto-EQ, Queue, structured Settings (Playback, Appearance, Tray/Startup, Excluded Folders, Discord RPC, Cache, Shortcuts), Floating Playback Dock, fullscreen Now Playing overlay (Enhanced LRC word-sync Lyrics, Signal Path, Lofty Tag Editor), auto-dismissing status alerts |
@@ -58,6 +59,28 @@ The URL must meet these rules:
 Lunaria passes the URL to the local Discord client over a named pipe and never opens it. Discord loads the image itself. Discord attachment links expire, so a stable public image URL is more reliable.
 
 You can also save a custom Discord Application ID (digits only, up to 20).
+
+## Stream Overlay
+
+The stream overlay shows the playing song in OBS or any streaming app that has a browser source. It shows the cover, title, artist, and progress, and it keeps working while Lunaria Eclipse is in the tray.
+
+1. Open **Settings > Stream overlay** and turn it on.
+2. Choose a design and select **Copy URL**.
+3. In OBS, add a **Browser** source, paste the URL, and enter the size from the table.
+
+| Design | URL | Size |
+| :--- | :--- | :--- |
+| **Card** | `http://127.0.0.1:38400/card` | 600 × 176 |
+| **Vinyl** | `http://127.0.0.1:38400/vinyl` | 360 × 456 |
+| **Bar** | `http://127.0.0.1:38400/bar` | 640 × 64 |
+
+The design scales with the source, so a larger width and height in the same proportions gives a larger, still sharp overlay. The background is transparent.
+
+- **Start order:** If OBS was open before Lunaria Eclipse, the source stays empty. Open its properties and select **Refresh cache of current page**. After it has loaded once, it reconnects by itself.
+- **Covers** come from your files, so no internet connection or lookup is needed. Songs without a cover show the Lunaria mark.
+- **Hide while paused** is on by default. The progress color follows the album cover unless you choose your own.
+- **Same PC only:** The page is served on `127.0.0.1`, so the streaming app must run on the same PC. Other devices cannot open it, and requests from other websites are refused. File paths are never included.
+- **Port 38400** must be free. If another app uses it, Settings says so and Lunaria Eclipse tries again every 10 seconds.
 
 ## Build & Development Commands
 

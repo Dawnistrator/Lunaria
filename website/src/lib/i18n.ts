@@ -408,11 +408,11 @@ const en = {
     backHome: "Back to Lunaria home",
     title: "Privacy Policy",
     subtitle: "Your library stays on your device. The only online feature is optional and off by default.",
-    updated: "Effective with Android v1.1.0, Windows win-v1.0.0+, and Lunaria Eclipse for Windows 1.1.3",
+    updated: "Effective with Android v1.1.0, Windows win-v1.0.0+, and Lunaria Eclipse for Windows 1.2.0",
     sections: [
       {
         heading: "1. Internet Access",
-        body: "All three Android editions of Lunaria (Standard, Eclipse, and Classic) omit android.permission.INTERNET and explicitly remove android.permission.ACCESS_NETWORK_STATE in AndroidManifest.xml, so they cannot go online. Lunaria for Windows has no online features. Lunaria Eclipse for Windows has an optional setting, Find album covers online, which is off by default. When you turn it on, Lunaria Eclipse sends the artist and album names of the playing song to MusicBrainz and checks Cover Art Archive for a cover while Discord is connected. These services can see your IP address. Audio, embedded artwork, and file paths are not sent. If you use Discord Rich Presence on Windows, the song details go to the Discord app on your PC, and Discord loads the activity image and shows your activity under its own privacy policy.",
+        body: "All three Android editions of Lunaria (Standard, Eclipse, and Classic) omit android.permission.INTERNET and explicitly remove android.permission.ACCESS_NETWORK_STATE in AndroidManifest.xml, so they cannot go online. Lunaria for Windows has no online features. Lunaria Eclipse for Windows has an optional setting, Find album covers online, which is off by default. When you turn it on, Lunaria Eclipse sends the artist and album names of the playing song to MusicBrainz and checks Cover Art Archive for a cover while Discord is connected. These services can see your IP address. Audio, embedded artwork, and file paths are not sent. If you use Discord Rich Presence on Windows, the song details go to the Discord app on your PC, and Discord loads the activity image and shows your activity under its own privacy policy. If you turn on the stream overlay in Lunaria Eclipse for Windows, the song details are served on a local address (127.0.0.1) that only apps on your PC can open.",
       },
       {
         heading: "2. Local Data Storage Only",
@@ -801,11 +801,11 @@ const id: Copy = {
     backHome: "Kembali ke beranda Lunaria",
     title: "Kebijakan Privasi",
     subtitle: "Koleksi Anda tetap di perangkat. Satu-satunya fitur online bersifat opsional dan mati secara default.",
-    updated: "Berlaku untuk Android v1.1.0, Windows win-v1.0.0+, dan Lunaria Eclipse untuk Windows 1.1.3",
+    updated: "Berlaku untuk Android v1.1.0, Windows win-v1.0.0+, dan Lunaria Eclipse untuk Windows 1.2.0",
     sections: [
       {
         heading: "1. Akses Internet",
-        body: "Ketiga edisi Lunaria di Android (Standard, Eclipse, dan Classic) tidak mendeklarasikan izin android.permission.INTERNET dan menghapus android.permission.ACCESS_NETWORK_STATE di AndroidManifest.xml, sehingga tidak bisa mengakses internet. Lunaria untuk Windows tidak punya fitur online. Lunaria Eclipse untuk Windows punya pengaturan opsional bernama Find album covers online yang mati secara default. Jika dinyalakan, Lunaria Eclipse mengirim nama artis dan album dari lagu yang diputar ke MusicBrainz dan mengecek sampulnya di Cover Art Archive selama Discord terhubung. Kedua layanan itu dapat melihat alamat IP Anda. Audio, sampul di dalam file, dan lokasi file tidak dikirim. Jika Anda memakai Discord Rich Presence di Windows, detail lagu dikirim ke aplikasi Discord di PC Anda, lalu Discord memuat gambar aktivitas dan menampilkan aktivitas Anda sesuai kebijakan privasinya.",
+        body: "Ketiga edisi Lunaria di Android (Standard, Eclipse, dan Classic) tidak mendeklarasikan izin android.permission.INTERNET dan menghapus android.permission.ACCESS_NETWORK_STATE di AndroidManifest.xml, sehingga tidak bisa mengakses internet. Lunaria untuk Windows tidak punya fitur online. Lunaria Eclipse untuk Windows punya pengaturan opsional bernama Find album covers online yang mati secara default. Jika dinyalakan, Lunaria Eclipse mengirim nama artis dan album dari lagu yang diputar ke MusicBrainz dan mengecek sampulnya di Cover Art Archive selama Discord terhubung. Kedua layanan itu dapat melihat alamat IP Anda. Audio, sampul di dalam file, dan lokasi file tidak dikirim. Jika Anda memakai Discord Rich Presence di Windows, detail lagu dikirim ke aplikasi Discord di PC Anda, lalu Discord memuat gambar aktivitas dan menampilkan aktivitas Anda sesuai kebijakan privasinya. Jika Anda menyalakan stream overlay di Lunaria Eclipse untuk Windows, detail lagu ditampilkan lewat alamat lokal (127.0.0.1) yang hanya bisa dibuka oleh aplikasi di PC Anda.",
       },
       {
         heading: "2. Penyimpanan Lokal di Perangkat",
