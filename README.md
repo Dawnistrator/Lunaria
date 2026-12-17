@@ -125,7 +125,7 @@ flowchart LR
 
 ### 4. Native Windows Shell & Automatic Discord Rich Presence
 - **Full OS Integration (`lunaria-win`):** Windows SMTC Media Flyout & Lock Screen artwork/controls, System Tray (`Close to Tray` with `0 Hz` UI idle redraw), Taskbar `ITaskbarList3` preview buttons & progress bar, Explorer `WM_DROPFILES` drag-and-drop, and Single-Instance Named Pipe forwarding.
-- **Automatic Discord Rich Presence:** Enabled by default with a one-click **Discord RPC: On / Off** toggle in Settings. Connects strictly via local Windows Named Pipes (`\\.\pipe\discord-ipc-0..9`) to show active Track Title, Artist, and `Codec • Bitrate • Sample Rate` (`PLAY`/`PAUSE` sync with zero HTTP/network libraries).
+- **Automatic Discord Rich Presence:** Enabled by default with a one-click **Discord RPC: On / Off** toggle in Settings. Connects strictly via local Windows Named Pipes (`\\.\pipe\discord-ipc-0..9`) to show active Track Title, Artist, and `Codec • Bitrate • Sample Rate` (`PLAY`/`PAUSE` sync with zero HTTP/network libraries). Lunaria Eclipse also accepts a [custom image or GIF URL](desktop-eclipse/README.md#discord-rich-presence), which Discord loads itself, and shows its animated vinyl when none is set.
 
 ### 5. Privacy by Architecture
 Lunaria operates 100% locally across Windows and all three Android editions (`:app`, `:app-modern`, `:app-legacy`), and can be audited independently from every release build:
@@ -243,7 +243,7 @@ Pop-Location
 Pop-Location
 ```
 
-Tagging a commit with `win-*` (for example `win-v1.1.0`) triggers [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml) to build and publish installers ([`lunaria-installer.nsi`](desktop/packaging/windows/lunaria-installer.nsi) and [`lunaria-eclipse-installer.nsi`](desktop-eclipse/packaging/windows/lunaria-eclipse-installer.nsi)), portable ZIPs, and `SHA256SUMS.txt` for both Windows editions.
+Tagging a commit with `win-*` (for example `win-v1.1.0`) triggers [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml) to build and publish installers ([`lunaria-installer.nsi`](desktop/packaging/windows/lunaria-installer.nsi) and [`lunaria-eclipse-installer.nsi`](desktop-eclipse/packaging/windows/lunaria-eclipse-installer.nsi)), portable ZIPs, and `SHA256SUMS.txt` for both Windows editions. Eclipse-only updates use separate `eclipse-win-v*` tags and are published manually.
 
 ### Website
 Run from `website/`:
