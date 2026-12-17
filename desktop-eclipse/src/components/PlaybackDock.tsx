@@ -260,6 +260,12 @@ export function PlaybackDock({
             onValueChange={([v]) => onSetVolume(v ?? 0.85)}
           />
         </div>
+        <output
+          aria-label="Volume level"
+          className="mono-tabular w-8 shrink-0 text-right text-[10px] text-[var(--text-muted)]"
+        >
+          {Math.round((playback.muted ? 0 : playback.volume) * 100)}%
+        </output>
 
         <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-[var(--line)]" />
 
