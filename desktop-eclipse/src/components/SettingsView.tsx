@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { OutputDeviceSelect } from "@/components/OutputDeviceSelect";
+import { StreamOverlaySettings } from "@/components/StreamOverlaySettings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -34,6 +35,7 @@ import type {
   ReplayGainMode,
   SettingsDto,
   StartView,
+  StreamOverlayStyle,
   TrackRowDensity,
   UpdateSettingsPayload,
 } from "@/types/eclipse";
@@ -62,6 +64,7 @@ interface SettingsViewProps {
   onRemoveExcludedFolder: (rule: string) => void;
   onResetExcludedFolders: () => void;
   onOpenDataFolder: () => void;
+  onPreviewStreamOverlay: (style: StreamOverlayStyle) => void;
   onClearArtworkCache: () => void;
   onQuitApp: () => void;
 }
@@ -193,6 +196,7 @@ export function SettingsView({
   onRemoveExcludedFolder,
   onResetExcludedFolders,
   onOpenDataFolder,
+  onPreviewStreamOverlay,
   onClearArtworkCache,
   onQuitApp,
 }: SettingsViewProps) {
@@ -676,9 +680,9 @@ export function SettingsView({
       {/* 5. Integrations, Maintenance & Shortcuts */}
       <section aria-label="Integrations, Maintenance, and Shortcuts">
         <SectionHeading>Integrations, Maintenance &amp; Shortcuts</SectionHeading>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           {/* Discord Rich Presence */}
-          <div className="glass-card flex flex-col justify-between gap-4 rounded-xl p-4">
+          <div className="glass-card flex flex-col gap-4 rounded-xl p-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
@@ -859,64 +863,73 @@ export function SettingsView({
             </div>
           </div>
 
-          {/* Storage & Maintenance */}
-          <div className="glass-card flex flex-col justify-between gap-4 rounded-xl p-4">
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                <ShieldCheck className="size-4 text-[var(--accent)]" />
-                Storage &amp; Maintenance
-              </div>
-              <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                Closing to tray destroys WebView2 and terminates msedgewebview2.exe while WASAPI playback continues in the background.
-              </p>
-              <dl className="mono-tabular grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[11px] text-[var(--text-muted)]">
-                <dt>Host memory</dt>
-                <dd className="text-[var(--text-primary)]">{host.host_memory_mb.toFixed(1)} MB</dd>
-                <dt>WebView2 PID</dt>
-                <dd className="text-[var(--text-primary)]">{host.webview_pid || "—"}</dd>
-                <dt>Storage mode</dt>
-                <dd className="text-[var(--text-primary)]">
-                  {host.is_portable ? "Portable ./data" : "AppData Local"}
-                </dd>
-                <dt>Artwork cache</dt>
-                <dd className="text-[var(--text-primary)]">
-                  {host.artwork_cache_mb.toFixed(1)} MB · {host.artwork_cache_files}{" "}
-                  {host.artwork_cache_files === 1 ? "file" : "files"}
-                </dd>
-              </dl>
-              <div className="mono-tabular flex items-center gap-2 rounded-lg border border-[var(--line)] bg-black/25 px-2.5 py-1.5 text-[11px] text-[var(--text-muted)]">
-                <Database className="size-3.5 shrink-0 text-[var(--accent)]" />
-                <span className="truncate" title={host.db_path}>
-                  {host.db_path}
-                </span>
-              </div>
-            </div>
+          <div className="flex flex-col gap-4">
+            <StreamOverlaySettings
+              settings={settings}
+              host={host}
+              onUpdateSettings={onUpdateSettings}
+              onPreview={onPreviewStreamOverlay}
+            />
 
-            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-3">
-              <Button type="button" variant="glass" size="sm" onClick={onOpenDataFolder}>
-                <FolderOpen className="size-3.5" />
-                Open Data Folder
-              </Button>
-              <Button
-                type="button"
-                variant="glass"
-                size="sm"
-                disabled={scanning}
-                onClick={onClearArtworkCache}
-              >
-                <Trash2 className="size-3.5" />
-                Rebuild Artwork Cache
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                onClick={onQuitApp}
-                className="ml-auto"
-              >
-                <Power className="size-3.5" />
-                Quit Host
-              </Button>
+            {/* Storage & Maintenance */}
+            <div className="glass-card flex flex-col gap-4 rounded-xl p-4">
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                  <ShieldCheck className="size-4 text-[var(--accent)]" />
+                  Storage &amp; Maintenance
+                </div>
+                <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                  Closing to tray destroys WebView2 and terminates msedgewebview2.exe while WASAPI playback continues in the background.
+                </p>
+                <dl className="mono-tabular grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[11px] text-[var(--text-muted)]">
+                  <dt>Host memory</dt>
+                  <dd className="text-[var(--text-primary)]">{host.host_memory_mb.toFixed(1)} MB</dd>
+                  <dt>WebView2 PID</dt>
+                  <dd className="text-[var(--text-primary)]">{host.webview_pid || "—"}</dd>
+                  <dt>Storage mode</dt>
+                  <dd className="text-[var(--text-primary)]">
+                    {host.is_portable ? "Portable ./data" : "AppData Local"}
+                  </dd>
+                  <dt>Artwork cache</dt>
+                  <dd className="text-[var(--text-primary)]">
+                    {host.artwork_cache_mb.toFixed(1)} MB · {host.artwork_cache_files}{" "}
+                    {host.artwork_cache_files === 1 ? "file" : "files"}
+                  </dd>
+                </dl>
+                <div className="mono-tabular flex items-center gap-2 rounded-lg border border-[var(--line)] bg-black/25 px-2.5 py-1.5 text-[11px] text-[var(--text-muted)]">
+                  <Database className="size-3.5 shrink-0 text-[var(--accent)]" />
+                  <span className="truncate" title={host.db_path}>
+                    {host.db_path}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-3">
+                <Button type="button" variant="glass" size="sm" onClick={onOpenDataFolder}>
+                  <FolderOpen className="size-3.5" />
+                  Open Data Folder
+                </Button>
+                <Button
+                  type="button"
+                  variant="glass"
+                  size="sm"
+                  disabled={scanning}
+                  onClick={onClearArtworkCache}
+                >
+                  <Trash2 className="size-3.5" />
+                  Rebuild Artwork Cache
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={onQuitApp}
+                  className="ml-auto"
+                >
+                  <Power className="size-3.5" />
+                  Quit Host
+                </Button>
+              </div>
             </div>
           </div>
 

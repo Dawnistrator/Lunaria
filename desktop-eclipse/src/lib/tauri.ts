@@ -7,6 +7,7 @@ import type {
   FullStateDto,
   LyricLineDto,
   PlaybackTickDto,
+  StreamOverlayStyle,
   TagEditPayload,
   Track,
   UpdateSettingsPayload,
@@ -76,6 +77,8 @@ export const api = {
   resetExcludedFolders: () =>
     invoke<FullStateDto>("reset_excluded_folders"),
   openDataFolder: () => invoke<void>("open_data_folder"),
+  openStreamOverlayPreview: (style: StreamOverlayStyle) =>
+    invoke<void>("open_stream_overlay_preview", { style }),
   clearArtworkCache: () =>
     invoke<FullStateDto>("clear_artwork_cache"),
   clearStatusBanner: () =>

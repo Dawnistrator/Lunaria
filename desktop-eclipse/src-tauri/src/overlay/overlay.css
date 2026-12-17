@@ -1,0 +1,340 @@
+/*
+ * Lengths are in rem. One rem is a tenth of a design pixel, scaled to the size of the Browser
+ * Source, so the widget stays sharp at any size and never needs scaling in the streaming app.
+ *
+ * prefers-reduced-motion is not used here: it describes the streamer's PC, while the overlay is
+ * drawn for the stream's viewers.
+ */
+
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/Inter-Regular.ttf") format("truetype");
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/Inter-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+}
+
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+:root {
+  --width: 60;
+  --height: 17.6;
+  --accent: #b9b5c0;
+  --progress: 0;
+  --panel: rgb(18 16 22 / 0.94);
+  --surface: #26222a;
+  --text: #f2f0f5;
+  --muted: #b2acba;
+  --track: rgb(242 240 245 / 0.16);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  font-size: min(100vw / var(--width), 100vh / var(--height));
+}
+
+:root[data-style="vinyl"] {
+  --width: 36;
+  --height: 45.6;
+}
+
+:root[data-style="bar"] {
+  --width: 64;
+  --height: 6.4;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  color: var(--text);
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+}
+
+#stage {
+  width: calc(var(--width) * 1rem);
+  height: calc(var(--height) * 1rem);
+}
+
+/* Shared parts */
+
+.widget {
+  opacity: 0;
+  transform: translateY(0.8rem);
+  transition: opacity 240ms var(--ease), transform 240ms var(--ease);
+}
+
+.widget.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.art,
+.details {
+  transition: opacity 160ms var(--ease);
+}
+
+.widget.is-changing :is(.art, .details) {
+  opacity: 0;
+}
+
+.art {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.art svg {
+  width: 56%;
+  fill: var(--muted);
+}
+
+.art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.details {
+  min-width: 0;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.artist {
+  color: var(--muted);
+}
+
+[data-scroller] {
+  overflow: hidden;
+  white-space: nowrap;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+}
+
+[data-scroller] > span {
+  display: inline-block;
+}
+
+.track {
+  display: block;
+  overflow: hidden;
+  background: var(--track);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(var(--progress));
+  transform-origin: left;
+}
+
+/* Card */
+
+.card {
+  display: flex;
+  gap: 2rem;
+  width: 57.6rem;
+  margin: 1.2rem;
+  padding: 1.6rem;
+  border-radius: 2.4rem;
+  background: var(--panel);
+  box-shadow: 0 0.2rem 1rem rgb(0 0 0 / 0.35);
+}
+
+.card .art {
+  width: 12rem;
+  height: 12rem;
+  border-radius: 0.8rem;
+}
+
+.card .details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 0.4rem 0.8rem 0.4rem 0;
+}
+
+.card .title {
+  font-size: 2.6rem;
+  line-height: 3.6rem;
+}
+
+.card .artist {
+  font-size: 1.9rem;
+  line-height: 2.8rem;
+}
+
+.timeline {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  margin-top: auto;
+  color: var(--muted);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 2rem;
+}
+
+.timeline .track {
+  flex: 1;
+  height: 0.4rem;
+  border-radius: 0.2rem;
+}
+
+.card.is-endless .track,
+.card.is-endless [data-total] {
+  visibility: hidden;
+}
+
+/* Vinyl: the ring of light around the record is the song's progress */
+
+.vinyl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6rem;
+  padding: 1.2rem;
+}
+
+.record {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 33.6rem;
+  height: 33.6rem;
+  border-radius: 50%;
+  background:
+    conic-gradient(from 20deg, transparent 0 8%, rgb(242 240 245 / 0.1) 14%, transparent 20% 58%, rgb(242 240 245 / 0.07) 64%, transparent 70%) center / 31.2rem 31.2rem no-repeat,
+    repeating-radial-gradient(circle, rgb(242 240 245 / 0.045) 0 0.1rem, transparent 0.1rem 0.5rem) center / 31.2rem 31.2rem no-repeat,
+    #0c0a0e;
+}
+
+.record::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--progress) * 1turn), #37323d 0);
+  content: "";
+  -webkit-mask-image: radial-gradient(closest-side, transparent calc(100% - 0.6rem), #000 calc(100% - 0.5rem));
+  mask-image: radial-gradient(closest-side, transparent calc(100% - 0.6rem), #000 calc(100% - 0.5rem));
+}
+
+/* Spindle hole */
+.record::after {
+  position: absolute;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  background: #0c0a0e;
+  content: "";
+}
+
+.vinyl .art {
+  width: 19.2rem;
+  height: 19.2rem;
+  border-radius: 50%;
+  animation: spin 9s linear infinite paused;
+}
+
+.vinyl.is-playing .art {
+  animation-play-state: running;
+}
+
+.vinyl .details {
+  max-width: 100%;
+  padding: 1rem 2rem 1.2rem;
+  border-radius: 1.6rem;
+  background: var(--panel);
+  text-align: center;
+}
+
+.vinyl .title {
+  font-size: 2.2rem;
+  line-height: 3rem;
+}
+
+.vinyl .artist {
+  font-size: 1.7rem;
+  line-height: 2.4rem;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* Bar */
+
+.bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  width: fit-content;
+  max-width: 62.4rem;
+  height: 4.8rem;
+  margin: 0.8rem;
+  padding: 0.8rem 1.6rem 0.8rem 0.8rem;
+  overflow: hidden;
+  border-radius: 1.4rem;
+  background: var(--panel);
+}
+
+.bar .art {
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 0.6rem;
+}
+
+.bar .details {
+  font-size: 1.8rem;
+  line-height: 2.8rem;
+}
+
+.bar .title {
+  margin-right: 1rem;
+}
+
+.bar > .track {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.3rem;
+}
+
+/* Preview in a normal browser tab */
+
+:root.is-preview {
+  height: 100%;
+  background: #4a4651;
+  font-size: 10px;
+}
+
+:root.is-preview body {
+  display: grid;
+  height: 100%;
+  place-items: center;
+}

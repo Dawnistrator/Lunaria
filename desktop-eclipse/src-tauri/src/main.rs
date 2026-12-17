@@ -3,6 +3,7 @@
 mod artwork_lookup;
 mod backdrop;
 mod backend;
+mod stream_overlay;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -553,6 +554,7 @@ fn main() {
             backend::remove_excluded_folder,
             backend::reset_excluded_folders,
             backend::open_data_folder,
+            backend::open_stream_overlay_preview,
             backend::clear_artwork_cache,
             backend::clear_status_banner,
             backend::close_to_tray,
@@ -560,6 +562,10 @@ fn main() {
         ])
         .setup(move |app| {
             let app_handle = app.handle().clone();
+            let assets = app.asset_resolver();
+            backend_setup
+                .overlay
+                .set_font_loader(move |path| assets.get(path.to_owned()).map(|font| font.bytes));
             let (tray, status_item) = setup_tray(&app_handle, &backend_setup)?;
             if !start_minimized || had_cli_paths {
                 spawn_or_focus_main_window(&app_handle, &backend_setup);
