@@ -222,7 +222,7 @@ export function EqualizerView({
                     className="flex flex-col items-center gap-2 rounded-xl border border-[var(--line)] bg-black/25 py-2.5 px-1"
                   >
                     <span className="mono-tabular text-[10px] text-[var(--accent)]">
-                      {gain >= 0 ? `+${gain.toFixed(1)}` : gain.toFixed(1)}
+                      {gain >= 0 ? `+${gain.toFixed(1)}` : gain.toFixed(1)} dB
                     </span>
                     <div className="h-28 flex items-center justify-center">
                       <Slider
@@ -318,7 +318,7 @@ export function EqualizerView({
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-3">
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-300">ReplayGain:</span>
+              <span className="text-xs text-slate-300">Loudness normalization:</span>
               {REPLAY_MODES.map((m) => (
                 <button
                   key={m}
@@ -337,6 +337,12 @@ export function EqualizerView({
                 </button>
               ))}
             </div>
+
+            <p className="text-[11px] leading-relaxed text-slate-400">
+              Uses ReplayGain or R128 tags; Lunaria does not analyze audio. Untagged tracks get no tag gain,
+              though manual preamp still applies. Positive tag gain without peak data is capped at 0 dB;
+              peak tags allow safe boosts. DSP is bypassed when Purist Bit-Perfect is active.
+            </p>
 
             <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
               <Switch

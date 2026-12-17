@@ -194,6 +194,16 @@ mod tests {
         .unwrap_or(0.0);
         assert!((guarded - 1.938).abs() < 0.02);
 
+        let unpeaked_tag_gain =
+            compute_effective_gain_db(ReplayGainMode::Track, Some(3.0), None, None, None, 0.0)
+                .unwrap_or(1.0);
+        assert_eq!(unpeaked_tag_gain, 0.0);
+
+        let untagged_preamp =
+            compute_effective_gain_db(ReplayGainMode::Track, None, None, None, None, 2.0)
+                .unwrap_or(0.0);
+        assert_eq!(untagged_preamp, 2.0);
+
         let album = compute_effective_gain_db(
             ReplayGainMode::Album,
             Some(-2.0),
