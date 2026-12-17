@@ -101,12 +101,18 @@ pub fn compute_effective_gain_db(
     };
     let clean_gain = if raw_gain.is_finite() { raw_gain } else { 0.0 };
     let desired_gain = clean_gain + clean_preamp;
+    let has_gain_tag = match mode {
+        ReplayGainMode::Off => false,
+        ReplayGainMode::Track => track_gain_db.is_some() || album_gain_db.is_some(),
+        ReplayGainMode::Album => album_gain_db.is_some() || track_gain_db.is_some(),
+    };
 
     let guarded = match active_peak {
         Some(peak) if peak.is_finite() && peak > 0.0 => {
             let max_safe_gain_db = (-20.0 * f64::from(peak).log10()) as f32;
             desired_gain.min(max_safe_gain_db)
         }
+        _ if has_gain_tag => desired_gain.min(0.0),
         _ => desired_gain,
     };
 
