@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowLeft, AudioLines, Disc3, FolderPlus, Heart, Music, Play, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, AudioLines, Disc3, FolderPlus, Heart, Music, Play, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -34,6 +34,44 @@ const TRACK_FILTERS = [
   { id: "favorites", label: "Favorites" },
 ];
 
+type TrackSortField = "title" | "album" | "format" | "time";
+type TrackSortDirection = "ascending" | "descending";
+
+const TRACK_SORT_LABELS: Record<TrackSortField, string> = {
+  title: "Title",
+  album: "Album",
+  format: "Format",
+  time: "Time",
+};
+const TRACK_SORT_COLLATOR = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: "base",
+});
+
+function sortTracks(
+  tracks: Track[],
+  field: TrackSortField,
+  direction: TrackSortDirection,
+): Track[] {
+  return tracks
+    .map((track, index) => ({ track, index }))
+    .sort((left, right) => {
+      const comparison = field === "time"
+        ? left.track.duration_ms - right.track.duration_ms
+        : TRACK_SORT_COLLATOR.compare(
+            field === "format"
+              ? formatSpecShort(left.track.audio_spec)
+              : left.track[field],
+            field === "format"
+              ? formatSpecShort(right.track.audio_spec)
+              : right.track[field],
+          );
+      if (comparison === 0) return left.index - right.index;
+      return direction === "ascending" ? comparison : -comparison;
+    })
+    .map(({ track }) => track);
+}
+
 export function LibraryView({
   tracks,
   totalTracks,
@@ -53,6 +91,8 @@ export function LibraryView({
   onOpenFiles,
 }: LibraryViewProps) {
   const compact = rowDensity === "compact";
+  const [sortField, setSortField] = useState<TrackSortField>("title");
+  const [sortDirection, setSortDirection] = useState<TrackSortDirection>("ascending");
   const [subtab, setSubtab] = useState<"songs" | "albums" | "artists" | "smart">(openAlbum ? "albums" : "songs");
   const [drilldown, setDrilldown] = useState<{
     kind: "album" | "artist" | "smart";
@@ -75,6 +115,24 @@ export function LibraryView({
     const idSet = new Set(drilldown.trackIds ?? []);
     return tracks.filter((t) => idSet.has(t.id));
   }, [tracks, drilldown]);
+
+  const sortedTracks = React.useMemo(
+    () => sortTracks(tracks, sortField, sortDirection),
+    [tracks, sortField, sortDirection],
+  );
+  const sortedDisplayedTracks = React.useMemo(
+    () => sortTracks(displayedTracks, sortField, sortDirection),
+    [displayedTracks, sortField, sortDirection],
+  );
+
+  const selectSortField = (field: TrackSortField) => {
+    if (sortField === field) {
+      setSortDirection((current) => current === "ascending" ? "descending" : "ascending");
+      return;
+    }
+    setSortField(field);
+    setSortDirection("ascending");
+  };
 
   const renderTrackList = (list: Track[], emptyTitle: string) => {
     if (list.length === 0) {
@@ -108,12 +166,37 @@ export function LibraryView({
 
     return (
       <div className="space-y-0.5">
-        <div aria-hidden="true" className="library-track-grid library-track-header mb-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
+        <div role="group" aria-label="Sort songs by column" className="library-track-grid library-track-header mb-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
           <span className="text-center">#</span>
-          <span>Title</span>
-          <span className="library-track-album">Album</span>
-          <span className="library-track-format">Format</span>
-          <span className="text-right">Time</span>
+          {(["title", "album", "format", "time"] as const).map((field) => {
+            const active = sortField === field;
+            const label = TRACK_SORT_LABELS[field];
+            const SortIcon = sortDirection === "ascending" ? ArrowUp : ArrowDown;
+            return (
+              <span
+                key={field}
+                className={cn(
+                  field === "album" && "library-track-album",
+                  field === "format" && "library-track-format",
+                  field === "time" && "text-right",
+                )}
+              >
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={`Sort by ${label}${active ? `, ${sortDirection}` : ""}`}
+                  onClick={() => selectSortField(field)}
+                  className={cn(
+                    "inline-flex min-h-8 items-center gap-1 rounded px-1 text-inherit transition-colors hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)] cursor-pointer",
+                    field === "time" && "justify-end",
+                  )}
+                >
+                  {label}
+                  {active && <SortIcon aria-hidden="true" className="size-3" />}
+                </button>
+              </span>
+            );
+          })}
           <span />
         </div>
         {list.map((track, idx) => {
@@ -269,7 +352,7 @@ export function LibraryView({
               </Button>
               <span className="text-sm font-semibold text-white">{drilldown.label}</span>
             </div>
-            {renderTrackList(displayedTracks, "No tracks in this view.")}
+            {renderTrackList(sortedDisplayedTracks, "No tracks in this view.")}
           </div>
         ) : subtab === "albums" ? (
           albums.length === 0 ? (
@@ -388,7 +471,7 @@ export function LibraryView({
           </div>
         ) : (
           renderTrackList(
-            tracks,
+            sortedTracks,
             scanning ? "Scanning local folders…" : totalTracks ? "No tracks match this view" : "No local music tracks found",
           )
         )}
