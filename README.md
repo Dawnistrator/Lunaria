@@ -126,13 +126,14 @@ flowchart LR
 ### 4. Native Windows Shell & Automatic Discord Rich Presence
 - **Full OS Integration (`lunaria-win`):** Windows SMTC Media Flyout & Lock Screen artwork/controls, System Tray (`Close to Tray` with `0 Hz` UI idle redraw), Taskbar `ITaskbarList3` preview buttons & progress bar, Explorer `WM_DROPFILES` drag-and-drop, and Single-Instance Named Pipe forwarding.
 - **Automatic Discord Rich Presence:** Enabled by default with a one-click **Discord RPC: On / Off** toggle in Settings. Talks to the Discord app through local Windows Named Pipes (`\\.\pipe\discord-ipc-0..9`) to show active Track Title, Artist, and `Codec • Bitrate • Sample Rate` with `PLAY`/`PAUSE` sync. Lunaria Eclipse can also show the [album cover](desktop-eclipse/README.md#discord-rich-presence) (an online lookup, off by default), a custom image or GIF URL, or its animated vinyl.
+- **Stream Overlay (Lunaria Eclipse):** Shows the playing song in OBS and other streaming apps on the same PC, as a card, a spinning vinyl, or a slim bar. Off by default. See the [setup steps](desktop-eclipse/README.md#stream-overlay).
 
 ### 5. Privacy
 Lunaria has no accounts, analytics, or telemetry, and your library stays on your device.
 
 - **Android (all three editions):** No internet permission, so the apps cannot go online.
 - **Lunaria for Windows:** No HTTP or TLS libraries.
-- **Lunaria Eclipse for Windows:** Goes online only if you turn on **Find album covers online** in Settings. It then sends the artist and album names of the playing song to MusicBrainz and checks Cover Art Archive for a cover. Audio, embedded artwork, and file paths are not sent.
+- **Lunaria Eclipse for Windows:** Goes online only if you turn on **Find album covers online** in Settings. It then sends the artist and album names of the playing song to MusicBrainz and checks Cover Art Archive for a cover. Audio, embedded artwork, and file paths are not sent. The optional stream overlay is a page served on `127.0.0.1`, which only apps on the same PC can open.
 
 The Discord app loads the activity image from the internet itself. You can check the Android permissions and Windows dependencies:
 

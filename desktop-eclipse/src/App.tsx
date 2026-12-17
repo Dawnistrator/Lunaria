@@ -106,6 +106,7 @@ export function App() {
             webview_pid: tick.webview_pid,
             discord_status_label: tick.discord_status_label,
             discord_cover_art_status: tick.discord_cover_art_status,
+            stream_overlay_status: tick.stream_overlay_status,
           },
         };
       });
@@ -614,6 +615,11 @@ export function App() {
                       onOpenDataFolder={() =>
                         void api
                           .openDataFolder()
+                          .catch((err) => setErrorBanner(String(err)))
+                      }
+                      onPreviewStreamOverlay={(style) =>
+                        void api
+                          .openStreamOverlayPreview(style)
                           .catch((err) => setErrorBanner(String(err)))
                       }
                       onClearArtworkCache={() =>

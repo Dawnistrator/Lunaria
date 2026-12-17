@@ -3,6 +3,7 @@ export type RepeatMode = "Off" | "All" | "One";
 export type StartView = "home" | "library";
 
 export type TrackRowDensity = "comfortable" | "compact";
+export type StreamOverlayStyle = "card" | "vinyl" | "bar";
 
 export type AudioOutputMode = "DspFloat32" | "PuristDirectBitPerfect";
 
@@ -185,6 +186,8 @@ export interface HostTelemetryDto {
   discord_rpc_enabled: boolean;
   discord_status_label: string;
   discord_cover_art_status: string;
+  stream_overlay_status: string;
+  stream_overlay_port: number;
 }
 
 export interface SettingsDto {
@@ -204,6 +207,9 @@ export interface SettingsDto {
   discord_large_image_url: string;
   discord_show_codec: boolean;
   discord_cover_art_lookup_enabled: boolean;
+  stream_overlay_enabled: boolean;
+  stream_overlay_hide_when_paused: boolean;
+  stream_overlay_accent_hex: string;
   excluded_folders: string[];
 }
 
@@ -224,6 +230,9 @@ export interface UpdateSettingsPayload {
   discord_large_image_url?: string;
   discord_show_codec?: boolean;
   discord_cover_art_lookup_enabled?: boolean;
+  stream_overlay_enabled?: boolean;
+  stream_overlay_hide_when_paused?: boolean;
+  stream_overlay_accent_hex?: string;
 }
 
 export interface LyricWordDto {
@@ -277,6 +286,7 @@ export interface PlaybackTickDto {
   webview_pid: number;
   discord_status_label: string;
   discord_cover_art_status: string;
+  stream_overlay_status: string;
 }
 
 export interface TagEditPayload {

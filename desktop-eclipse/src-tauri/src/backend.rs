@@ -5,7 +5,9 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use lunaria_audio::{PlaybackEngine, PlaybackRequest, PlaybackStatus, enumerate_render_devices};
+use lunaria_audio::{
+    PlaybackEngine, PlaybackRequest, PlaybackStatus, PlaybackTelemetry, enumerate_render_devices,
+};
 use lunaria_db::{AppStoragePaths, LibraryDb, default_music_folder, resolve_storage_paths};
 use lunaria_dsp::{BiquadDspEngine, DspConfigSnapshot, DspConfigStore};
 use lunaria_model::{
@@ -27,6 +29,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::artwork_lookup::PublicCoverLookup;
 use crate::backdrop::{EclipsePalette, extract_eclipse_palette};
+use crate::stream_overlay::{NowPlaying, OVERLAY_PORT, StreamOverlay, overlay_accent};
 
 const ECLIPSE_UI_PREFS_FILE: &str = "eclipse_ui.json";
 /// Vinyl artwork shown in Discord when no custom image is saved.
@@ -189,6 +192,8 @@ pub struct HostTelemetryDto {
     pub discord_rpc_enabled: bool,
     pub discord_status_label: String,
     pub discord_cover_art_status: String,
+    pub stream_overlay_status: String,
+    pub stream_overlay_port: u16,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -209,6 +214,9 @@ pub struct SettingsDto {
     pub discord_large_image_url: String,
     pub discord_show_codec: bool,
     pub discord_cover_art_lookup_enabled: bool,
+    pub stream_overlay_enabled: bool,
+    pub stream_overlay_hide_when_paused: bool,
+    pub stream_overlay_accent_hex: String,
     pub excluded_folders: Vec<String>,
 }
 
@@ -230,6 +238,9 @@ pub struct UpdateSettingsPayload {
     pub discord_large_image_url: Option<String>,
     pub discord_show_codec: Option<bool>,
     pub discord_cover_art_lookup_enabled: Option<bool>,
+    pub stream_overlay_enabled: Option<bool>,
+    pub stream_overlay_hide_when_paused: Option<bool>,
+    pub stream_overlay_accent_hex: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -287,6 +298,7 @@ pub struct PlaybackTickDto {
     pub webview_pid: u32,
     pub discord_status_label: String,
     pub discord_cover_art_status: String,
+    pub stream_overlay_status: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -317,6 +329,10 @@ pub struct EclipseUiPrefs {
     pub discord_show_codec: bool,
     pub discord_cover_art_lookup_enabled: bool,
     pub discord_large_image_url: String,
+    pub stream_overlay_enabled: bool,
+    pub stream_overlay_hide_when_paused: bool,
+    /// Empty when the overlay takes its accent from the album cover.
+    pub stream_overlay_accent_hex: String,
     pub device_eq_profiles: Vec<DeviceEqProfile>,
 }
 
@@ -335,6 +351,9 @@ impl Default for EclipseUiPrefs {
             discord_show_codec: true,
             discord_large_image_url: String::new(),
             discord_cover_art_lookup_enabled: false,
+            stream_overlay_enabled: false,
+            stream_overlay_hide_when_paused: true,
+            stream_overlay_accent_hex: String::new(),
             device_eq_profiles: Vec::new(),
         }
     }
@@ -371,6 +390,7 @@ pub struct EclipseBackend {
     pub dsp_store: Arc<DspConfigStore>,
     pub engine: PlaybackEngine,
     pub discord: DiscordRpcHost,
+    pub overlay: StreamOverlay,
     pub state: Mutex<AppRuntimeState>,
     pub webview_pid: AtomicU32,
     pub quit_requested: AtomicBool,
@@ -554,12 +574,15 @@ impl EclipseBackend {
             reset_shuffle_order(&mut runtime);
         }
 
+        let overlay = StreamOverlay::new(storage_paths.artwork_cache_dir.clone());
+
         let backend = Arc::new(Self {
             storage_paths,
             db: Mutex::new(db),
             dsp_store,
             engine,
             discord,
+            overlay,
             state: Mutex::new(runtime),
             webview_pid: AtomicU32::new(0),
             quit_requested: AtomicBool::new(false),
@@ -1040,6 +1063,8 @@ impl EclipseBackend {
                 )
             })
             .unwrap_or((None, true, String::new(), false, false));
+        self.update_stream_overlay(current_track.as_ref(), &telemetry);
+
         let is_playing = telemetry.status == PlaybackStatus::Playing;
         let (album_cover_url, cover_art_status) = self.discord_album_cover(
             current_track.as_ref().filter(|_| is_playing),
@@ -1094,9 +1119,61 @@ impl EclipseBackend {
             webview_pid: self.webview_pid.load(Ordering::Acquire),
             discord_status_label: self.discord.status().label().to_owned(),
             discord_cover_art_status: cover_art_status.to_owned(),
+            stream_overlay_status: self.overlay.status_label(),
         };
 
         (track_advanced, tick)
+    }
+
+    /// Starts or stops the streaming overlay to match Settings and gives it the current song.
+    fn update_stream_overlay(&self, current_track: Option<&Track>, telemetry: &PlaybackTelemetry) {
+        let Some((enabled, hide_when_paused, custom_accent, fallback_accent)) =
+            self.state.lock().ok().map(|st| {
+                (
+                    st.ui_prefs.stream_overlay_enabled,
+                    st.ui_prefs.stream_overlay_hide_when_paused,
+                    st.ui_prefs.stream_overlay_accent_hex.clone(),
+                    st.ui_prefs.fallback_accent_hex.clone(),
+                )
+            })
+        else {
+            return;
+        };
+        self.overlay.sync(enabled);
+        let is_playing = telemetry.status == PlaybackStatus::Playing;
+        let is_paused = telemetry.status == PlaybackStatus::Paused;
+        let song = current_track
+            .filter(|_| enabled && (is_playing || (is_paused && !hide_when_paused)))
+            .map(|track| {
+                // Right after a track change the engine can still report the previous song.
+                let engine_is_on_track = telemetry
+                    .active_track
+                    .as_ref()
+                    .and_then(|request| request.track_id)
+                    .is_none_or(|id| id == track.id);
+                let cover_color = track
+                    .seed_color_argb
+                    .filter(|_| track.artwork_hash.is_some());
+                NowPlaying {
+                    title: track.title.clone(),
+                    artist: track.artist.clone(),
+                    artwork_hash: track.artwork_hash.clone(),
+                    accent_hex: overlay_accent(&custom_accent, cover_color, &fallback_accent),
+                    is_playing,
+                    position_ms: if engine_is_on_track {
+                        telemetry.position_ms
+                    } else {
+                        0
+                    },
+                    duration_ms: if engine_is_on_track && telemetry.duration_ms > 0 {
+                        telemetry.duration_ms
+                    } else {
+                        track.duration_ms
+                    },
+                    speed: telemetry.speed,
+                }
+            });
+        self.overlay.show(song);
     }
 
     /// Returns the public cover for the playing album, if one is known, and a status for Settings.
@@ -1215,6 +1292,9 @@ impl EclipseBackend {
             discord_large_image_url: st.ui_prefs.discord_large_image_url.clone(),
             discord_show_codec: st.ui_prefs.discord_show_codec,
             discord_cover_art_lookup_enabled: st.ui_prefs.discord_cover_art_lookup_enabled,
+            stream_overlay_enabled: st.ui_prefs.stream_overlay_enabled,
+            stream_overlay_hide_when_paused: st.ui_prefs.stream_overlay_hide_when_paused,
+            stream_overlay_accent_hex: st.ui_prefs.stream_overlay_accent_hex.clone(),
             excluded_folders: st.prefs.folder_filter.excluded_folders.clone(),
         };
 
@@ -1271,6 +1351,8 @@ impl EclipseBackend {
                     .lock()
                     .map_or(COVER_LOOKUP_OFF_LABEL, |status| *status)
                     .to_owned(),
+                stream_overlay_status: self.overlay.status_label(),
+                stream_overlay_port: OVERLAY_PORT,
             },
         }
     }
@@ -2411,6 +2493,21 @@ pub fn update_settings(
         if let Some(v) = patch.discord_cover_art_lookup_enabled {
             st.ui_prefs.discord_cover_art_lookup_enabled = v;
         }
+        if let Some(v) = patch.stream_overlay_enabled {
+            st.ui_prefs.stream_overlay_enabled = v;
+        }
+        if let Some(v) = patch.stream_overlay_hide_when_paused {
+            st.ui_prefs.stream_overlay_hide_when_paused = v;
+        }
+        if let Some(hex) = patch.stream_overlay_accent_hex
+            && (hex.trim().is_empty() || is_valid_hex_color(&hex))
+        {
+            st.ui_prefs.stream_overlay_accent_hex = hex.trim().to_ascii_lowercase();
+        }
+    }
+
+    if let Some(enabled) = patch.stream_overlay_enabled {
+        state.overlay.sync(enabled);
     }
 
     if let Some((enabled, minimized)) = startup_action {
@@ -2528,6 +2625,19 @@ pub fn reset_excluded_folders(
 pub fn open_data_folder(state: State<'_, Arc<EclipseBackend>>) -> Result<(), String> {
     std::process::Command::new("explorer.exe")
         .arg(&state.storage_paths.data_dir)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Opens one of the overlay designs in the default browser.
+#[tauri::command]
+pub fn open_stream_overlay_preview(style: String) -> Result<(), String> {
+    if !matches!(style.as_str(), "card" | "vinyl" | "bar") {
+        return Err(format!("Unknown overlay design: {style}"));
+    }
+    std::process::Command::new("explorer.exe")
+        .arg(format!("http://127.0.0.1:{OVERLAY_PORT}/preview/{style}"))
         .spawn()
         .map_err(|e| e.to_string())?;
     Ok(())
