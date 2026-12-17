@@ -23,6 +23,26 @@ Closing the window (`X`, `WM_CLOSE`, or the **Tray** button) keeps the Rust audi
 
 Eclipse follows the [default ytm-rs preset](https://github.com/grapedjuice/ytm-rs/blob/ef1e1a19f440b1f91cb6817c4957fce3d89ee417/assets/themes/presets/ytm-rs.json) for its dark palette, cover-derived accent, glass sidebar, floating playback bar, and fullscreen lyrics. Eclipse renders its own interface from the local library and uses bundled Inter under the [SIL Open Font License](public/fonts/LICENSE-inter.txt).
 
+## Library, Volume & Loudness
+
+- **Sortable song lists:** Click the **Title**, **Album**, **Format**, or **Time** header to sort. Click the same header again to reverse the order.
+- **Volume and EQ readouts:** The playback dock shows volume as a percentage, and each equalizer band shows its gain in dB.
+- **Loudness normalization:** Uses the ReplayGain or R128 tags already in your files; Lunaria does not analyze audio. If a tagged track has no peak data, its combined tag and preamp gain is capped at 0 dB. Untagged tracks get only the manual preamp. Purist Bit-Perfect bypasses all DSP, including this setting.
+
+## Discord Rich Presence
+
+Set the large image in **Settings** by pasting a direct image or GIF URL into **Discord Large Image URL**. If the field is empty, Discord shows the animated Lunaria Eclipse vinyl. Album covers are not uploaded or looked up online.
+
+The URL must meet these rules:
+
+- It uses `https://` and a public hostname. Local hosts, IP addresses, and URLs with sign-in credentials are rejected.
+- Its path ends in `.gif`, `.png`, `.jpg`, `.jpeg`, or `.webp`.
+- It points to the image file. Share pages from GitHub, Google Drive, Dropbox, Imgur, Giphy, and Tenor are rejected; direct media hosts such as `i.imgur.com`, `media.giphy.com`, and `media1.tenor.com` work.
+
+Lunaria passes the URL to the local Discord client over a named pipe and never opens it. Discord loads the image itself. Discord attachment links expire, so a stable public image URL is more reliable.
+
+You can also save a custom Discord Application ID (digits only, up to 20).
+
 ## Build & Development Commands
 
 Run frontend build first so `custom-protocol` embeds `dist/` into `lunaria-eclipse.exe`:
@@ -71,3 +91,4 @@ Push-Location desktop-eclipse/src-tauri; cargo run --no-default-features; Pop-Lo
 
 - **NSIS Per-User Installer:** [`packaging/windows/lunaria-eclipse-installer.nsi`](packaging/windows/lunaria-eclipse-installer.nsi) installs into `%LOCALAPPDATA%\Programs\Lunaria Eclipse` without UAC elevation, creates Start Menu/Desktop shortcuts, registers `HKCU` `OpenWithProgids` associations for `LunariaEclipse.AudioFile`, and cleans up shortcuts, associations, and `HKCU\...\Run\LunariaEclipse` on uninstall.
 - **GitHub Actions CI:** [`../.github/workflows/release-windows.yml`](../.github/workflows/release-windows.yml) builds both **Lunaria Standard** and **Lunaria Eclipse** for `x86_64-pc-windows-msvc` on `win-*` tags, verifies zero HTTP/TLS dependencies (`cargo tree`), runs Clippy (`CARGO_BUILD_WARNINGS=deny`) and tests, and publishes installers, portable ZIPs (`portable.flag`), and `SHA256SUMS.txt`.
+- **Eclipse-only releases:** `eclipse-win-v*` tags (for example `eclipse-win-v1.1.2`) are published manually and do not trigger the workflow. Builds made with the GNU toolchain must ship `WebView2Loader.dll` beside the executable; pass its path to `makensis` with `/DWEBVIEW2_DLL`.
