@@ -19,16 +19,19 @@ use lunaria_scanner::{
 };
 use lunaria_tags::{CoverArtEdit, TagEditRequest, save_track_tags};
 use lunaria_win::{
-    DiscordActivitySnapshot, DiscordRpcHost, validate_discord_client_id, validate_discord_image_url,
+    DiscordActivitySnapshot, DiscordRpcHost, DiscordRpcStatus, validate_discord_client_id,
+    validate_discord_image_url,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::artwork_lookup::PublicCoverLookup;
 use crate::backdrop::{EclipsePalette, extract_eclipse_palette};
 
 const ECLIPSE_UI_PREFS_FILE: &str = "eclipse_ui.json";
 /// Vinyl artwork shown in Discord when no custom image is saved.
 const ECLIPSE_DISCORD_IMAGE_URL: &str = "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif";
+const COVER_LOOKUP_OFF_LABEL: &str = "Album cover: lookup is off";
 const DISCORD_ACTIVITY_REASSERT_INTERVAL: Duration = Duration::from_secs(30);
 const DISCORD_ACTIVITY_SEEK_THRESHOLD_MS: u64 = 2_000;
 
@@ -185,6 +188,7 @@ pub struct HostTelemetryDto {
     pub app_version: String,
     pub discord_rpc_enabled: bool,
     pub discord_status_label: String,
+    pub discord_cover_art_status: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -204,6 +208,7 @@ pub struct SettingsDto {
     pub discord_client_id: String,
     pub discord_large_image_url: String,
     pub discord_show_codec: bool,
+    pub discord_cover_art_lookup_enabled: bool,
     pub excluded_folders: Vec<String>,
 }
 
@@ -224,6 +229,7 @@ pub struct UpdateSettingsPayload {
     pub discord_client_id: Option<String>,
     pub discord_large_image_url: Option<String>,
     pub discord_show_codec: Option<bool>,
+    pub discord_cover_art_lookup_enabled: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -280,6 +286,7 @@ pub struct PlaybackTickDto {
     pub host_memory_mb: f64,
     pub webview_pid: u32,
     pub discord_status_label: String,
+    pub discord_cover_art_status: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -308,6 +315,7 @@ pub struct EclipseUiPrefs {
     pub min_track_duration_sec: u32,
     pub launch_minimized_to_tray: bool,
     pub discord_show_codec: bool,
+    pub discord_cover_art_lookup_enabled: bool,
     pub discord_large_image_url: String,
     pub device_eq_profiles: Vec<DeviceEqProfile>,
 }
@@ -326,6 +334,7 @@ impl Default for EclipseUiPrefs {
             launch_minimized_to_tray: false,
             discord_show_codec: true,
             discord_large_image_url: String::new(),
+            discord_cover_art_lookup_enabled: false,
             device_eq_profiles: Vec::new(),
         }
     }
@@ -367,6 +376,8 @@ pub struct EclipseBackend {
     pub quit_requested: AtomicBool,
     last_ended_track_id: Mutex<Option<i64>>,
     discord_activity_sync: Mutex<DiscordActivitySync>,
+    cover_art_lookup: Mutex<PublicCoverLookup>,
+    discord_cover_art_status: Mutex<&'static str>,
     initial_scan_needed: AtomicBool,
 }
 
@@ -554,6 +565,8 @@ impl EclipseBackend {
             quit_requested: AtomicBool::new(false),
             last_ended_track_id: Mutex::new(None),
             discord_activity_sync: Mutex::new(DiscordActivitySync::default()),
+            cover_art_lookup: Mutex::new(PublicCoverLookup::new()),
+            discord_cover_art_status: Mutex::new(COVER_LOOKUP_OFF_LABEL),
             initial_scan_needed: AtomicBool::new(initial_scan_needed),
         });
 
@@ -1007,7 +1020,13 @@ impl EclipseBackend {
             }
         }
 
-        let (current_track, show_codec, large_image_url, discord_rpc_enabled) = self
+        let (
+            current_track,
+            show_codec,
+            default_image_url,
+            discord_rpc_enabled,
+            cover_lookup_enabled,
+        ) = self
             .state
             .lock()
             .ok()
@@ -1017,9 +1036,16 @@ impl EclipseBackend {
                     st.ui_prefs.discord_show_codec,
                     discord_image_or_vinyl(&st.ui_prefs.discord_large_image_url),
                     st.prefs.discord_rpc_enabled,
+                    st.ui_prefs.discord_cover_art_lookup_enabled,
                 )
             })
-            .unwrap_or((None, true, String::new(), false));
+            .unwrap_or((None, true, String::new(), false, false));
+        let is_playing = telemetry.status == PlaybackStatus::Playing;
+        let (album_cover_url, cover_art_status) = self.discord_album_cover(
+            current_track.as_ref().filter(|_| is_playing),
+            discord_rpc_enabled && cover_lookup_enabled,
+        );
+        let large_image_url = album_cover_url.unwrap_or(default_image_url);
 
         let discord_snap = if let Some(t) = current_track.as_ref() {
             DiscordActivitySnapshot {
@@ -1067,9 +1093,54 @@ impl EclipseBackend {
             host_memory_mb: host_memory_mb(),
             webview_pid: self.webview_pid.load(Ordering::Acquire),
             discord_status_label: self.discord.status().label().to_owned(),
+            discord_cover_art_status: cover_art_status.to_owned(),
         };
 
         (track_advanced, tick)
+    }
+
+    /// Returns the public cover for the playing album, if one is known, and a status for Settings.
+    ///
+    /// Nothing is looked up unless the user enabled it and Discord is connected.
+    fn discord_album_cover(
+        &self,
+        playing_track: Option<&Track>,
+        enabled: bool,
+    ) -> (Option<String>, &'static str) {
+        let Ok(mut lookup) = self.cover_art_lookup.lock() else {
+            return (None, COVER_LOOKUP_OFF_LABEL);
+        };
+        lookup.set_enabled(enabled);
+        let discord_connected = !matches!(
+            self.discord.status(),
+            DiscordRpcStatus::Disabled
+                | DiscordRpcStatus::MissingClientId
+                | DiscordRpcStatus::WaitingForDiscord
+        );
+        let (cover_url, status) = match playing_track {
+            _ if !enabled => (None, COVER_LOOKUP_OFF_LABEL),
+            Some(track) if discord_connected => {
+                let artist = if track.album_artist.trim().is_empty() {
+                    &track.artist
+                } else {
+                    &track.album_artist
+                };
+                let cover_url = lookup.image_for(artist, &track.album);
+                (cover_url, lookup.status_label())
+            }
+            Some(_) => {
+                lookup.clear_active_album();
+                (None, "Album cover: waiting for Discord")
+            }
+            None => {
+                lookup.clear_active_album();
+                (None, "Album cover: waiting for playback")
+            }
+        };
+        if let Ok(mut current) = self.discord_cover_art_status.lock() {
+            *current = status;
+        }
+        (cover_url, status)
     }
 
     pub fn build_full_state(&self) -> FullStateDto {
@@ -1143,6 +1214,7 @@ impl EclipseBackend {
             discord_client_id: st.prefs.discord_client_id.clone(),
             discord_large_image_url: st.ui_prefs.discord_large_image_url.clone(),
             discord_show_codec: st.ui_prefs.discord_show_codec,
+            discord_cover_art_lookup_enabled: st.ui_prefs.discord_cover_art_lookup_enabled,
             excluded_folders: st.prefs.folder_filter.excluded_folders.clone(),
         };
 
@@ -1194,6 +1266,11 @@ impl EclipseBackend {
                 app_version: env!("CARGO_PKG_VERSION").to_owned(),
                 discord_rpc_enabled: st.prefs.discord_rpc_enabled,
                 discord_status_label: self.discord.status().label().to_owned(),
+                discord_cover_art_status: self
+                    .discord_cover_art_status
+                    .lock()
+                    .map_or(COVER_LOOKUP_OFF_LABEL, |status| *status)
+                    .to_owned(),
             },
         }
     }
@@ -2331,6 +2408,9 @@ pub fn update_settings(
         if let Some(v) = patch.discord_show_codec {
             st.ui_prefs.discord_show_codec = v;
         }
+        if let Some(v) = patch.discord_cover_art_lookup_enabled {
+            st.ui_prefs.discord_cover_art_lookup_enabled = v;
+        }
     }
 
     if let Some((enabled, minimized)) = startup_action {
@@ -2751,6 +2831,10 @@ mod tests {
         assert!(!parsed.launch_minimized_to_tray);
         assert!(parsed.discord_show_codec);
         assert!(parsed.discord_large_image_url.is_empty());
+        assert!(
+            !parsed.discord_cover_art_lookup_enabled,
+            "cover lookup must stay off until the user enables it"
+        );
     }
 
     #[test]
@@ -2769,10 +2853,9 @@ mod tests {
             Ok(())
         );
 
-        let prefs_with_removed_keys = format!(
-            r#"{{"discord_large_image_url":"{url}","discord_cover_art_lookup_enabled":true,"discord_prefer_album_cover":true}}"#
-        );
-        let parsed: EclipseUiPrefs = serde_json::from_str(&prefs_with_removed_keys)
+        let prefs_with_removed_key =
+            format!(r#"{{"discord_large_image_url":"{url}","discord_prefer_album_cover":true}}"#);
+        let parsed: EclipseUiPrefs = serde_json::from_str(&prefs_with_removed_key)
             .expect("prefs saved by cover lookup test builds still load");
         assert_eq!(parsed.discord_large_image_url, url);
     }
