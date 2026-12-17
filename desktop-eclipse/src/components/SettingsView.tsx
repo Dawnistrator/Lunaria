@@ -216,18 +216,80 @@ export function SettingsView({
     )?.name ?? settings.fallback_accent_hex;
 
   const clientIdDirty = clientIdInput.trim() !== settings.discord_client_id;
+  const clientIdIsValid = (() => {
+    const value = clientIdInput.trim();
+    return !value || (/^[0-9]{1,20}$/.test(value) && /[1-9]/.test(value));
+  })();
   const largeImageUrlDirty =
     largeImageUrlInput.trim() !== settings.discord_large_image_url;
-  const largeImageUrlIsValid = (() => {
-    const value = largeImageUrlInput.trim();
-    if (!value) return true;
+  const hasSignedDiscordAttachmentUrl = (() => {
     try {
-      const url = new URL(value);
-      return url.protocol === "https:" && Boolean(url.hostname);
+      const url = new URL(largeImageUrlInput.trim());
+      const queryKeys = new Set(
+        Array.from(url.searchParams.keys(), (key) => key.toLowerCase()),
+      );
+      const pathIsImage = [".gif", ".png", ".jpg", ".jpeg", ".webp"]
+        .some((extension) => url.pathname.toLowerCase().endsWith(extension));
+      return (
+        url.protocol === "https:" &&
+        url.hostname.toLowerCase() === "cdn.discordapp.com" &&
+        !url.username &&
+        !url.password &&
+        (!url.port || url.port === "443") &&
+        !url.hash &&
+        url.pathname.toLowerCase().startsWith("/attachments/") &&
+        pathIsImage &&
+        ["ex", "is", "hm"].every((key) => queryKeys.has(key))
+      );
     } catch {
       return false;
     }
   })();
+  const largeImageUrlError = (() => {
+    const value = largeImageUrlInput.trim();
+    if (!value) return "";
+    try {
+      const url = new URL(value);
+      const hostname = url.hostname.toLowerCase();
+      const blockedSuffixes = [
+        ".localhost", ".local", ".lan", ".internal", ".home", ".home.arpa",
+        ".test", ".example", ".invalid", ".onion",
+      ];
+      const pathIsImage = [".gif", ".png", ".jpg", ".jpeg", ".webp"]
+        .some((extension) => url.pathname.toLowerCase().endsWith(extension));
+      const hostIsSharePage = hostname === "github.com"
+        || hostname.endsWith(".github.com")
+        || hostname === "dropbox.com"
+        || hostname.endsWith(".dropbox.com")
+        || ["drive.google.com", "docs.google.com", "photos.google.com"]
+          .includes(hostname)
+        || /(^|\.)imgur\.com$/.test(hostname) && hostname !== "i.imgur.com"
+        || /(^|\.)(giphy|tenor)\.com$/.test(hostname)
+          && !/^(i|c|media\d*)\.(giphy|tenor)\.com$/.test(hostname)
+        || url.pathname.split("/").some((part) =>
+          ["share", "shared", "view", "viewer", "embed", "blob", "album", "albums"]
+            .includes(part.toLowerCase()),
+        );
+      const hostIsPublic = hostname.includes(".")
+        && !hostname.includes(":")
+        && !/^\d+(\.\d+){3}$/.test(hostname)
+        && !blockedSuffixes.some((suffix) => hostname === suffix.slice(1) || hostname.endsWith(suffix))
+        && /\.(?:[a-z]{2,}|xn--[a-z0-9-]+)$/.test(hostname);
+      if (url.protocol !== "https:") return "Use an HTTPS image URL.";
+      if (!hostIsPublic || url.username || url.password || (url.port && url.port !== "443")) {
+        return "Use a public hostname without sign-in credentials or an IP address.";
+      }
+      if (hostIsSharePage) return "Use the image host's direct URL; share and preview pages are not supported.";
+      if (url.hash) return "Remove the fragment from the image URL.";
+      if (!pathIsImage) {
+        return "Use a direct image URL ending in .gif, .png, .jpg, .jpeg, or .webp. Share pages are not supported.";
+      }
+      return "";
+    } catch {
+      return "Enter a complete public HTTPS image URL.";
+    }
+  })();
+  const largeImageUrlIsValid = !largeImageUrlError;
 
   const submitExcludedRule = () => {
     const trimmed = excludeInput.trim();
@@ -635,6 +697,9 @@ export function SettingsView({
                 Communicates strictly over local Windows Named Pipes (discord-ipc-0..9) with zero HTTP/network calls.
               </p>
               <Badge>{host.discord_status_label}</Badge>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                An ACK that omits image data means Discord did not report resolution; it does not prove the image failed.
+              </p>
             </div>
 
             <div className="space-y-3 border-t border-[var(--line)] pt-3">
@@ -668,9 +733,12 @@ export function SettingsView({
                     onChange={(e) => setClientIdInput(e.target.value)}
                     placeholder="Default Lunaria App ID"
                     aria-label="Custom Discord Client ID"
+                    aria-invalid={!clientIdIsValid}
+                    inputMode="numeric"
+                    maxLength={20}
                     className="mono-tabular h-8 min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-black/30 px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)]/60 focus:outline-none"
                   />
-                  <Button type="submit" size="sm" disabled={!clientIdDirty}>
+                  <Button type="submit" size="sm" disabled={!clientIdDirty || !clientIdIsValid}>
                     Save
                   </Button>
                   {settings.discord_client_id && (
@@ -687,6 +755,11 @@ export function SettingsView({
                     </Button>
                   )}
                 </div>
+                {!clientIdIsValid && (
+                  <p className="text-[11px] text-rose-300" role="alert">
+                    Use a non-zero numeric Discord Application ID of at most 20 digits.
+                  </p>
+                )}
               </form>
 
               <form
@@ -708,6 +781,7 @@ export function SettingsView({
                   placeholder="https://example.com/image.gif"
                   aria-label="Discord Large Image URL"
                   aria-invalid={!largeImageUrlIsValid}
+                  aria-describedby="discord-image-url-help"
                   className="mono-tabular h-8 w-full min-w-0 rounded-lg border border-[var(--line)] bg-black/30 px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)]/60 focus:outline-none"
                 />
                 <div className="flex flex-wrap items-center gap-2">
@@ -748,9 +822,14 @@ export function SettingsView({
                     </Button>
                   )}
                 </div>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  Discord fetches this HTTPS image. Lunaria sends its URL over local IPC.
+                <p id="discord-image-url-help" className="text-[11px] text-[var(--text-muted)]">
+                  {largeImageUrlError || "Use a public direct image URL. Lunaria sends its URL over local IPC; it does not fetch user-provided URLs."}
                 </p>
+                {hasSignedDiscordAttachmentUrl && (
+                  <p className="text-[11px] leading-relaxed text-amber-200/80" role="note">
+                    Discord attachment links expire. Lunaria sends the CDN path without its signature parameters. If the image stays blank, use the built-in GIF or a stable public image URL.
+                  </p>
+                )}
               </form>
             </div>
           </div>
