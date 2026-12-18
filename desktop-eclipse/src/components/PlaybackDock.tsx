@@ -35,7 +35,8 @@ interface PlaybackDockProps {
   onPrev: () => void;
   onNext: () => void;
   onSeekMs: (ms: number) => void;
-  onSetVolume: (vol: number) => void;
+  /** `save` is set once the slider is released. */
+  onSetVolume: (vol: number, save?: boolean) => void;
   onToggleMute: () => void;
   onToggleShuffle: () => void;
   onCycleRepeat: () => void;
@@ -258,6 +259,7 @@ export function PlaybackDock({
             step={0.01}
             value={[playback.muted ? 0 : playback.volume]}
             onValueChange={([v]) => onSetVolume(v ?? 0.85)}
+            onValueCommit={([v]) => onSetVolume(v ?? 0.85, true)}
           />
         </div>
         <output

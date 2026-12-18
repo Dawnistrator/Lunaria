@@ -676,13 +676,13 @@ export function App() {
             onPrev={() => void api.prevTrack().then(setState)}
             onNext={() => void api.nextTrack().then(setState)}
             onSeekMs={(ms) => void api.seekMs(ms).then(setState)}
-            onSetVolume={(v) => {
+            onSetVolume={(v, save) => {
               setState((prev) =>
                 prev
                   ? { ...prev, playback: { ...prev.playback, volume: v, muted: false } }
                   : prev,
               );
-              void api.setVolume(v);
+              void api.setVolume(v, save);
             }}
             onToggleMute={() => void api.toggleMute().then(setState)}
             onToggleShuffle={() => void api.toggleShuffle().then(setState)}

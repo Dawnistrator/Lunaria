@@ -28,6 +28,7 @@ Eclipse follows the [default ytm-rs preset](https://github.com/grapedjuice/ytm-r
 
 - **Sortable song lists:** Click the **Title**, **Album**, **Format**, or **Time** header to sort. Click the same header again to reverse the order.
 - **Volume and EQ readouts:** The playback dock shows volume as a percentage, and each equalizer band shows its gain in dB.
+- **Volume is remembered:** Eclipse opens at the volume you last set. If you close it while muted, it opens muted, and unmuting returns to that volume.
 - **Loudness normalization:** Uses the ReplayGain or R128 tags already in your files; Lunaria does not analyze audio. If a tagged track has no peak data, its combined tag and preamp gain is capped at 0 dB. Untagged tracks get only the manual preamp. Purist Bit-Perfect bypasses all DSP, including this setting.
 
 ## Discord Rich Presence
@@ -73,12 +74,17 @@ The stream overlay shows the playing song in OBS or any streaming app that has a
 | **Card** | `http://127.0.0.1:38400/card` | 600 × 176 |
 | **Vinyl** | `http://127.0.0.1:38400/vinyl` | 360 × 456 |
 | **Bar** | `http://127.0.0.1:38400/bar` | 640 × 64 |
+| **Lyrics** | `http://127.0.0.1:38400/lyrics` | 800 × 200 |
 
 The design scales with the source, so a larger width and height in the same proportions gives a larger, still sharp overlay. The background is transparent.
 
 - **Start order:** If OBS was open before Lunaria Eclipse, the source stays empty. Open its properties and select **Refresh cache of current page**. After it has loaded once, it reconnects by itself.
 - **Covers** come from your files, so no internet connection or lookup is needed. Songs without a cover show the Lunaria mark.
-- **Hide while paused** is on by default. The progress color follows the album cover unless you choose your own.
+- **Lyrics** come from an `.lrc` file next to the song or from its tags. The current line is large, with the next one below it. Words light up one by one if the lyrics have a timestamp for each word. The design hides when a song has no lyrics with timestamps.
+- **Hide while paused** is on by default.
+- **Show only when a new song starts** shows Card, Vinyl, and Bar for 3 to 30 seconds and then hides them. Lyrics stay on screen.
+- **Show the next song** replaces the artist with the next song in the queue during the last 15 seconds. It shows nothing when repeat one is on or the queue ends.
+- **Appearance:** The panel can follow the dark or light theme, take a tint from each song's album cover, or use a color you pick. On your own color, the text turns dark or light so it stays readable. You can also change the panel opacity or hide the cover and progress. The progress color follows the album cover unless you choose your own. Open sources update by themselves.
 - **Same PC only:** The page is served on `127.0.0.1`, so the streaming app must run on the same PC. Other devices cannot open it, and requests from other websites are refused. File paths are never included.
 - **Port 38400** must be free. If another app uses it, Settings says so and Lunaria Eclipse tries again every 10 seconds.
 

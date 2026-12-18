@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Cast, Check, Copy, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SegmentedGroup } from "@/components/ui/segmented-group";
+import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type {
   HostTelemetryDto,
   SettingsDto,
+  StreamOverlayPanelColor,
   StreamOverlayStyle,
   UpdateSettingsPayload,
 } from "@/types/eclipse";
@@ -15,15 +18,152 @@ const DESIGNS: { style: StreamOverlayStyle; name: string; size: string }[] = [
   { style: "card", name: "Card", size: "600 × 176" },
   { style: "vinyl", name: "Vinyl", size: "360 × 456" },
   { style: "bar", name: "Bar", size: "640 × 64" },
+  { style: "lyrics", name: "Lyrics", size: "800 × 200" },
+];
+const PANEL_COLORS: { value: StreamOverlayPanelColor; label: string; help: string }[] = [
+  { value: "theme", label: "Theme", help: "Dark, or light when Light theme is on." },
+  {
+    value: "cover",
+    label: "Album cover",
+    help: "Each song tints the panel with its album cover. Songs without a cover use the theme.",
+  },
+  {
+    value: "custom",
+    label: "Custom",
+    help: "The text turns dark or light so it stays readable on your color.",
+  },
 ];
 const DEFAULT_CUSTOM_ACCENT = "#9ab0ff";
-const ACCENT_SAVE_DELAY_MS = 250;
+const COLOR_SAVE_DELAY_MS = 250;
 
 interface StreamOverlaySettingsProps {
   settings: SettingsDto;
   host: HostTelemetryDto;
   onUpdateSettings: (patch: UpdateSettingsPayload) => void;
   onPreview: (style: StreamOverlayStyle) => void;
+}
+
+function SwitchRow({
+  label,
+  help,
+  checked,
+  onChange,
+}: {
+  label: string;
+  help?: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <label htmlFor={id} className="cursor-pointer text-xs text-[var(--text-primary)]">
+          {label}
+        </label>
+        {help && (
+          <p id={`${id}-help`} className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+            {help}
+          </p>
+        )}
+      </div>
+      <Switch
+        id={id}
+        aria-describedby={help ? `${id}-help` : undefined}
+        checked={checked}
+        onCheckedChange={onChange}
+      />
+    </div>
+  );
+}
+
+/** Follows the thumb while it is dragged and saves once it is released. */
+function SliderRow({
+  label,
+  unit,
+  saved,
+  min,
+  max,
+  step,
+  onSave,
+}: {
+  label: string;
+  unit: string;
+  saved: number;
+  min: number;
+  max: number;
+  step: number;
+  onSave: (next: number) => void;
+}) {
+  const [value, setValue] = useState(saved);
+
+  useEffect(() => {
+    setValue(saved);
+  }, [saved]);
+
+  return (
+    <div className="flex min-h-5 items-center justify-between gap-3">
+      <span className="text-xs text-[var(--text-primary)]">{label}</span>
+      <div className="flex items-center gap-2">
+        <span className="mono-tabular text-right text-[11px] text-[var(--text-muted)]">
+          {value}
+          {unit}
+        </span>
+        <div className="w-28">
+          <Slider
+            aria-label={label}
+            min={min}
+            max={max}
+            step={step}
+            value={[value]}
+            onValueChange={([next]) => setValue(next ?? saved)}
+            onValueCommit={([next]) => onSave(next ?? saved)}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The picker reports every step of a drag, so this saves only once the color settles. */
+function ColorPicker({
+  label,
+  saved,
+  onSave,
+}: {
+  label: string;
+  saved: string;
+  onSave: (hex: string) => void;
+}) {
+  const [value, setValue] = useState(saved);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setValue(saved);
+  }, [saved]);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
+  const change = (hex: string) => {
+    setValue(hex);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => onSave(hex), COLOR_SAVE_DELAY_MS);
+  };
+
+  return (
+    <input
+      type="color"
+      value={value}
+      onChange={(e) => change(e.target.value)}
+      aria-label={label}
+      className="h-7 w-10 shrink-0 cursor-pointer rounded-lg border border-[var(--line)] bg-black/30 p-1"
+    />
+  );
 }
 
 export function StreamOverlaySettings({
@@ -35,26 +175,13 @@ export function StreamOverlaySettings({
   const [copyResult, setCopyResult] = useState<{ style: StreamOverlayStyle; ok: boolean } | null>(
     null,
   );
-  const savedAccent = settings.stream_overlay_accent_hex;
-  const [accentInput, setAccentInput] = useState(savedAccent);
-  const accentTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    setAccentInput(savedAccent);
-  }, [savedAccent]);
+  const panelColor = settings.stream_overlay_panel_color;
 
   useEffect(() => {
     if (!copyResult) return;
     const timer = window.setTimeout(() => setCopyResult(null), 2000);
     return () => window.clearTimeout(timer);
   }, [copyResult]);
-
-  useEffect(
-    () => () => {
-      if (accentTimerRef.current !== null) window.clearTimeout(accentTimerRef.current);
-    },
-    [],
-  );
 
   const overlayUrl = (style: StreamOverlayStyle) =>
     `http://127.0.0.1:${host.stream_overlay_port}/${style}`;
@@ -63,16 +190,6 @@ export function StreamOverlaySettings({
     void navigator.clipboard.writeText(overlayUrl(style)).then(
       () => setCopyResult({ style, ok: true }),
       () => setCopyResult({ style, ok: false }),
-    );
-  };
-
-  // The color picker reports every step of a drag, so save only once it settles.
-  const changeAccent = (hex: string) => {
-    setAccentInput(hex);
-    if (accentTimerRef.current !== null) window.clearTimeout(accentTimerRef.current);
-    accentTimerRef.current = window.setTimeout(
-      () => onUpdateSettings({ stream_overlay_accent_hex: hex }),
-      ACCENT_SAVE_DELAY_MS,
     );
   };
 
@@ -151,33 +268,113 @@ export function StreamOverlaySettings({
             <strong className="font-medium text-[var(--text-primary)]">Refresh cache of current page</strong>.
           </p>
 
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-[var(--text-primary)]">Hide while paused</span>
-            <Switch
-              aria-label="Hide the stream overlay while paused"
+          <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+            Lyrics come from an .lrc file next to the song or from its tags. The Lyrics design hides when a song has no
+            lyrics with timestamps.
+          </p>
+
+          <div className="space-y-3 border-t border-[var(--line)] pt-3">
+            <SwitchRow
+              label="Hide while paused"
               checked={settings.stream_overlay_hide_when_paused}
-              onCheckedChange={(v) => onUpdateSettings({ stream_overlay_hide_when_paused: v })}
+              onChange={(v) => onUpdateSettings({ stream_overlay_hide_when_paused: v })}
+            />
+            <SwitchRow
+              label="Show only when a new song starts"
+              help="The overlay hides again after a few seconds. The Lyrics design stays on screen."
+              checked={settings.stream_overlay_new_songs_only}
+              onChange={(v) => onUpdateSettings({ stream_overlay_new_songs_only: v })}
+            />
+            {settings.stream_overlay_new_songs_only && (
+              <SliderRow
+                label="Show each song for"
+                unit=" s"
+                min={3}
+                max={30}
+                step={1}
+                saved={settings.stream_overlay_new_song_seconds}
+                onSave={(v) => onUpdateSettings({ stream_overlay_new_song_seconds: v })}
+              />
+            )}
+            <SwitchRow
+              label="Show the next song"
+              help="Replaces the artist during the last 15 seconds of a song."
+              checked={settings.stream_overlay_show_next}
+              onChange={(v) => onUpdateSettings({ stream_overlay_show_next: v })}
             />
           </div>
 
-          <div className="flex min-h-7 items-center justify-between gap-3">
-            <span className="text-xs text-[var(--text-primary)]">Progress color from album cover</span>
-            <div className="flex items-center gap-3">
-              {accentInput && (
-                <input
-                  type="color"
-                  value={accentInput}
-                  onChange={(e) => changeAccent(e.target.value)}
-                  aria-label="Custom progress color"
-                  className="h-7 w-10 cursor-pointer rounded-lg border border-[var(--line)] bg-black/30 p-1"
-                />
-              )}
-              <Switch
-                aria-label="Take the overlay's progress color from the album cover"
-                checked={!accentInput}
-                onCheckedChange={(v) => changeAccent(v ? "" : DEFAULT_CUSTOM_ACCENT)}
-              />
+          <div className="space-y-3 border-t border-[var(--line)] pt-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <span className="text-xs text-[var(--text-primary)]">Panel color</span>
+                <div className="flex items-center gap-3">
+                  {panelColor === "custom" && (
+                    <ColorPicker
+                      label="Custom panel color"
+                      saved={settings.stream_overlay_panel_hex}
+                      onSave={(hex) => onUpdateSettings({ stream_overlay_panel_hex: hex })}
+                    />
+                  )}
+                  <SegmentedGroup<StreamOverlayPanelColor>
+                    ariaLabel="Panel color"
+                    value={panelColor}
+                    options={PANEL_COLORS}
+                    onChange={(v) => onUpdateSettings({ stream_overlay_panel_color: v })}
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                {PANEL_COLORS.find((option) => option.value === panelColor)?.help}
+              </p>
             </div>
+            {panelColor !== "custom" && (
+              <SwitchRow
+                label="Light theme"
+                checked={settings.stream_overlay_light_theme}
+                onChange={(v) => onUpdateSettings({ stream_overlay_light_theme: v })}
+              />
+            )}
+            <SliderRow
+              label="Panel opacity"
+              unit="%"
+              min={0}
+              max={100}
+              step={5}
+              saved={settings.stream_overlay_panel_opacity}
+              onSave={(v) => onUpdateSettings({ stream_overlay_panel_opacity: v })}
+            />
+            <SwitchRow
+              label="Show cover"
+              checked={settings.stream_overlay_show_cover}
+              onChange={(v) => onUpdateSettings({ stream_overlay_show_cover: v })}
+            />
+            <SwitchRow
+              label="Show progress"
+              checked={settings.stream_overlay_show_progress}
+              onChange={(v) => onUpdateSettings({ stream_overlay_show_progress: v })}
+            />
+            {settings.stream_overlay_show_progress && (
+              <div className="flex min-h-7 items-center justify-between gap-3">
+                <span className="text-xs text-[var(--text-primary)]">Progress color from album cover</span>
+                <div className="flex items-center gap-3">
+                  {settings.stream_overlay_accent_hex && (
+                    <ColorPicker
+                      label="Custom progress color"
+                      saved={settings.stream_overlay_accent_hex}
+                      onSave={(hex) => onUpdateSettings({ stream_overlay_accent_hex: hex })}
+                    />
+                  )}
+                  <Switch
+                    aria-label="Take the overlay's progress color from the album cover"
+                    checked={!settings.stream_overlay_accent_hex}
+                    onCheckedChange={(v) =>
+                      onUpdateSettings({ stream_overlay_accent_hex: v ? "" : DEFAULT_CUSTOM_ACCENT })
+                    }
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </>
       )}

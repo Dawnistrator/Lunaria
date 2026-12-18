@@ -24,6 +24,7 @@ import { OutputDeviceSelect } from "@/components/OutputDeviceSelect";
 import { StreamOverlaySettings } from "@/components/StreamOverlaySettings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SegmentedGroup } from "@/components/ui/segmented-group";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -131,46 +132,6 @@ function SettingRow({
         </div>
       </div>
       <div className="shrink-0">{children}</div>
-    </div>
-  );
-}
-
-function SegmentedGroup<T extends string | number>({
-  ariaLabel,
-  value,
-  options,
-  onChange,
-}: {
-  ariaLabel: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (next: T) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={ariaLabel}
-      className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--line)] bg-black/30 p-0.5"
-    >
-      {options.map((opt) => {
-        const active = value === opt.value;
-        return (
-          <button
-            key={String(opt.value)}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onChange(opt.value)}
-            className={cn(
-              "h-7 rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer",
-              active
-                ? "bg-[var(--active-surface)] text-[var(--accent)]"
-                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
-            )}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
     </div>
   );
 }
@@ -681,195 +642,188 @@ export function SettingsView({
       <section aria-label="Integrations, Maintenance, and Shortcuts">
         <SectionHeading>Integrations, Maintenance &amp; Shortcuts</SectionHeading>
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-          {/* Discord Rich Presence */}
-          <div className="glass-card flex flex-col gap-4 rounded-xl p-4">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                  <MessageSquare className="size-4 text-[var(--accent)]" />
-                  Discord Rich Presence
+          <div className="flex flex-col gap-4">
+            {/* Discord Rich Presence */}
+            <div className="glass-card flex flex-col gap-4 rounded-xl p-4">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                    <MessageSquare className="size-4 text-[var(--accent)]" />
+                    Discord Rich Presence
+                  </div>
+                  <Switch
+                    aria-label="Enable Discord Rich Presence"
+                    checked={settings.discord_rpc_enabled}
+                    onCheckedChange={(v) =>
+                      onUpdateSettings({ discord_rpc_enabled: v })
+                    }
+                  />
                 </div>
-                <Switch
-                  aria-label="Enable Discord Rich Presence"
-                  checked={settings.discord_rpc_enabled}
-                  onCheckedChange={(v) =>
-                    onUpdateSettings({ discord_rpc_enabled: v })
-                  }
-                />
+                <p className="text-xs text-[var(--text-muted)]">
+                  Sends your activity to the Discord app on this PC over a local Windows Named Pipe.
+                </p>
+                <Badge>{host.discord_status_label}</Badge>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  An ACK that omits image data means Discord did not report resolution; it does not prove the image failed.
+                </p>
               </div>
-              <p className="text-xs text-[var(--text-muted)]">
-                Sends your activity to the Discord app on this PC over a local Windows Named Pipe.
-              </p>
-              <Badge>{host.discord_status_label}</Badge>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                An ACK that omits image data means Discord did not report resolution; it does not prove the image failed.
-              </p>
-            </div>
 
-            <div className="space-y-3 border-t border-[var(--line)] pt-3">
-              <div className="space-y-1">
+              <div className="space-y-3 border-t border-[var(--line)] pt-3">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs text-[var(--text-primary)]">
+                      Find album covers online
+                    </span>
+                    <Switch
+                      aria-label="Find album covers online for Discord"
+                      aria-describedby="discord-cover-lookup-help"
+                      checked={settings.discord_cover_art_lookup_enabled}
+                      onCheckedChange={(v) =>
+                        onUpdateSettings({ discord_cover_art_lookup_enabled: v })
+                      }
+                    />
+                  </div>
+                  <p id="discord-cover-lookup-help" className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                    Uses the internet. While a song plays, Lunaria sends its artist and album names to MusicBrainz and
+                    checks Cover Art Archive for a cover. Audio, embedded artwork, and file paths stay on this PC. If no
+                    cover is found, Discord shows your image below or the Eclipse vinyl.
+                  </p>
+                  {settings.discord_cover_art_lookup_enabled && (
+                    <p className="text-[11px] text-[var(--text-muted)]" role="status">
+                      {host.discord_cover_art_status}
+                    </p>
+                  )}
+                </div>
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-xs text-[var(--text-primary)]">
-                    Find album covers online
+                    Show codec &amp; WASAPI quality badge
                   </span>
                   <Switch
-                    aria-label="Find album covers online for Discord"
-                    aria-describedby="discord-cover-lookup-help"
-                    checked={settings.discord_cover_art_lookup_enabled}
+                    aria-label="Show codec and WASAPI quality in Discord"
+                    checked={settings.discord_show_codec}
                     onCheckedChange={(v) =>
-                      onUpdateSettings({ discord_cover_art_lookup_enabled: v })
+                      onUpdateSettings({ discord_show_codec: v })
                     }
                   />
                 </div>
-                <p id="discord-cover-lookup-help" className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-                  Uses the internet. While a song plays, Lunaria sends its artist and album names to MusicBrainz and
-                  checks Cover Art Archive for a cover. Audio, embedded artwork, and file paths stay on this PC. If no
-                  cover is found, Discord shows your image below or the Eclipse vinyl.
-                </p>
-                {settings.discord_cover_art_lookup_enabled && (
-                  <p className="text-[11px] text-[var(--text-muted)]" role="status">
-                    {host.discord_cover_art_status}
-                  </p>
-                )}
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-[var(--text-primary)]">
-                  Show codec &amp; WASAPI quality badge
-                </span>
-                <Switch
-                  aria-label="Show codec and WASAPI quality in Discord"
-                  checked={settings.discord_show_codec}
-                  onCheckedChange={(v) =>
-                    onUpdateSettings({ discord_show_codec: v })
-                  }
-                />
-              </div>
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  onUpdateSettings({ discord_client_id: clientIdInput.trim() });
-                }}
-                className="space-y-1.5"
-              >
-                <label className="block text-[11px] text-[var(--text-muted)]">
-                  Custom Discord Application ID (leave blank for built-in)
-                </label>
-                <div className="flex items-center gap-2">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    onUpdateSettings({ discord_client_id: clientIdInput.trim() });
+                  }}
+                  className="space-y-1.5"
+                >
+                  <label className="block text-[11px] text-[var(--text-muted)]">
+                    Custom Discord Application ID (leave blank for built-in)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={clientIdInput}
+                      onChange={(e) => setClientIdInput(e.target.value)}
+                      placeholder="Default Lunaria App ID"
+                      aria-label="Custom Discord Client ID"
+                      aria-invalid={!clientIdIsValid}
+                      inputMode="numeric"
+                      maxLength={20}
+                      className="mono-tabular h-8 min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-black/30 px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)]/60 focus:outline-none"
+                    />
+                    <Button type="submit" size="sm" disabled={!clientIdDirty || !clientIdIsValid}>
+                      Save
+                    </Button>
+                    {settings.discord_client_id && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setClientIdInput("");
+                          onUpdateSettings({ discord_client_id: "" });
+                        }}
+                      >
+                        Reset
+                      </Button>
+                    )}
+                  </div>
+                  {!clientIdIsValid && (
+                    <p className="text-[11px] text-rose-300" role="alert">
+                      Use a non-zero numeric Discord Application ID of at most 20 digits.
+                    </p>
+                  )}
+                </form>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    onUpdateSettings({
+                      discord_large_image_url: largeImageUrlInput.trim(),
+                    });
+                  }}
+                  className="space-y-1.5"
+                >
+                  <label className="block text-[11px] text-[var(--text-muted)]">
+                    Discord Large Image URL (blank uses built-in artwork)
+                  </label>
                   <input
-                    type="text"
-                    value={clientIdInput}
-                    onChange={(e) => setClientIdInput(e.target.value)}
-                    placeholder="Default Lunaria App ID"
-                    aria-label="Custom Discord Client ID"
-                    aria-invalid={!clientIdIsValid}
-                    inputMode="numeric"
-                    maxLength={20}
-                    className="mono-tabular h-8 min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-black/30 px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)]/60 focus:outline-none"
+                    type="url"
+                    value={largeImageUrlInput}
+                    onChange={(e) => setLargeImageUrlInput(e.target.value)}
+                    placeholder="https://example.com/image.gif"
+                    aria-label="Discord Large Image URL"
+                    aria-invalid={!largeImageUrlIsValid}
+                    aria-describedby="discord-image-url-help"
+                    className="mono-tabular h-8 w-full min-w-0 rounded-lg border border-[var(--line)] bg-black/30 px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)]/60 focus:outline-none"
                   />
-                  <Button type="submit" size="sm" disabled={!clientIdDirty || !clientIdIsValid}>
-                    Save
-                  </Button>
-                  {settings.discord_client_id && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={!largeImageUrlDirty || !largeImageUrlIsValid}
+                    >
+                      Save artwork URL
+                    </Button>
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
                       onClick={() => {
-                        setClientIdInput("");
-                        onUpdateSettings({ discord_client_id: "" });
+                        setLargeImageUrlInput(LUNARIA_ECLIPSE_GIF_URL);
+                        onUpdateSettings({
+                          discord_large_image_url: LUNARIA_ECLIPSE_GIF_URL,
+                        });
                       }}
+                      disabled={
+                        settings.discord_large_image_url === LUNARIA_ECLIPSE_GIF_URL
+                      }
                     >
-                      Reset
+                      Use Lunaria Eclipse GIF
                     </Button>
-                  )}
-                </div>
-                {!clientIdIsValid && (
-                  <p className="text-[11px] text-rose-300" role="alert">
-                    Use a non-zero numeric Discord Application ID of at most 20 digits.
+                    {settings.discord_large_image_url && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setLargeImageUrlInput("");
+                          onUpdateSettings({ discord_large_image_url: "" });
+                        }}
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </div>
+                  <p id="discord-image-url-help" className="text-[11px] text-[var(--text-muted)]">
+                    {largeImageUrlError || "Use a public direct image URL. Lunaria sends its URL over local IPC; it does not fetch user-provided URLs."}
                   </p>
-                )}
-              </form>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  onUpdateSettings({
-                    discord_large_image_url: largeImageUrlInput.trim(),
-                  });
-                }}
-                className="space-y-1.5"
-              >
-                <label className="block text-[11px] text-[var(--text-muted)]">
-                  Discord Large Image URL (blank uses built-in artwork)
-                </label>
-                <input
-                  type="url"
-                  value={largeImageUrlInput}
-                  onChange={(e) => setLargeImageUrlInput(e.target.value)}
-                  placeholder="https://example.com/image.gif"
-                  aria-label="Discord Large Image URL"
-                  aria-invalid={!largeImageUrlIsValid}
-                  aria-describedby="discord-image-url-help"
-                  className="mono-tabular h-8 w-full min-w-0 rounded-lg border border-[var(--line)] bg-black/30 px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-faint)] focus:border-[var(--accent)]/60 focus:outline-none"
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={!largeImageUrlDirty || !largeImageUrlIsValid}
-                  >
-                    Save artwork URL
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setLargeImageUrlInput(LUNARIA_ECLIPSE_GIF_URL);
-                      onUpdateSettings({
-                        discord_large_image_url: LUNARIA_ECLIPSE_GIF_URL,
-                      });
-                    }}
-                    disabled={
-                      settings.discord_large_image_url === LUNARIA_ECLIPSE_GIF_URL
-                    }
-                  >
-                    Use Lunaria Eclipse GIF
-                  </Button>
-                  {settings.discord_large_image_url && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setLargeImageUrlInput("");
-                        onUpdateSettings({ discord_large_image_url: "" });
-                      }}
-                    >
-                      Clear
-                    </Button>
+                  {hasSignedDiscordAttachmentUrl && (
+                    <p className="text-[11px] leading-relaxed text-amber-200/80" role="note">
+                      Discord attachment links expire. Lunaria sends the CDN path without its signature parameters. If the image stays blank, use the built-in GIF or a stable public image URL.
+                    </p>
                   )}
-                </div>
-                <p id="discord-image-url-help" className="text-[11px] text-[var(--text-muted)]">
-                  {largeImageUrlError || "Use a public direct image URL. Lunaria sends its URL over local IPC; it does not fetch user-provided URLs."}
-                </p>
-                {hasSignedDiscordAttachmentUrl && (
-                  <p className="text-[11px] leading-relaxed text-amber-200/80" role="note">
-                    Discord attachment links expire. Lunaria sends the CDN path without its signature parameters. If the image stays blank, use the built-in GIF or a stable public image URL.
-                  </p>
-                )}
-              </form>
+                </form>
+              </div>
             </div>
-          </div>
-
-          <div className="flex flex-col gap-4">
-            <StreamOverlaySettings
-              settings={settings}
-              host={host}
-              onUpdateSettings={onUpdateSettings}
-              onPreview={onPreviewStreamOverlay}
-            />
 
             {/* Storage & Maintenance */}
             <div className="glass-card flex flex-col gap-4 rounded-xl p-4">
@@ -932,6 +886,13 @@ export function SettingsView({
               </div>
             </div>
           </div>
+
+          <StreamOverlaySettings
+            settings={settings}
+            host={host}
+            onUpdateSettings={onUpdateSettings}
+            onPreview={onPreviewStreamOverlay}
+          />
 
           {/* Keyboard Shortcuts */}
           <div className="glass-card space-y-3 rounded-xl p-4 lg:col-span-2">
