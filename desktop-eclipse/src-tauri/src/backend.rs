@@ -368,6 +368,10 @@ pub struct EclipseUiPrefs {
     pub stream_overlay_panel_opacity: u8,
     pub stream_overlay_show_cover: bool,
     pub stream_overlay_show_progress: bool,
+    /// The dock volume from the last session, `0.0..=1.0`. While muted, the level that unmuting
+    /// returns to.
+    pub volume: f32,
+    pub muted: bool,
     pub device_eq_profiles: Vec<DeviceEqProfile>,
 }
 
@@ -399,12 +403,25 @@ impl Default for EclipseUiPrefs {
             stream_overlay_panel_opacity: overlay_look.panel_opacity,
             stream_overlay_show_cover: overlay_look.show_cover,
             stream_overlay_show_progress: overlay_look.show_progress,
+            volume: 1.0,
+            muted: false,
             device_eq_profiles: Vec::new(),
         }
     }
 }
 
 impl EclipseUiPrefs {
+    /// The saved volume level and whether the app starts muted. A damaged value falls back to
+    /// full volume.
+    fn saved_volume(&self) -> (f32, bool) {
+        let level = if self.volume.is_finite() {
+            self.volume.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        (level, self.muted || level <= 0.01)
+    }
+
     fn overlay_options(&self) -> OverlayOptions {
         OverlayOptions {
             look: OverlayLook {
@@ -467,6 +484,26 @@ pub struct AppRuntimeState {
     pub artwork_cache_files: usize,
     pub scanning: bool,
     pub status_banner: Option<String>,
+}
+
+impl AppRuntimeState {
+    /// Starts at the volume and mute state of the last session.
+    fn restore_volume(&mut self) {
+        let (level, muted) = self.ui_prefs.saved_volume();
+        self.pre_mute_volume = level;
+        self.muted = muted;
+        self.logical_volume = if muted { 0.0 } else { level };
+    }
+
+    /// Copies the dock volume into the UI prefs, so the next launch starts at the same level.
+    fn remember_volume(&mut self) {
+        self.ui_prefs.volume = if self.muted {
+            self.pre_mute_volume
+        } else {
+            self.logical_volume
+        };
+        self.ui_prefs.muted = self.muted;
+    }
 }
 
 pub struct EclipseBackend {
@@ -658,6 +695,8 @@ impl EclipseBackend {
         if runtime.shuffle_enabled {
             reset_shuffle_order(&mut runtime);
         }
+        runtime.restore_volume();
+        let _ = engine.set_volume(runtime.logical_volume);
 
         let overlay = StreamOverlay::new(storage_paths.artwork_cache_dir.clone());
 
@@ -822,6 +861,15 @@ impl EclipseBackend {
         if let Ok(db) = self.db.lock() {
             let _ = db.save_preferences(&prefs);
         }
+        save_eclipse_ui_prefs(&self.storage_paths.data_dir, &ui_prefs);
+    }
+
+    fn save_ui_prefs(&self) {
+        let Ok(st) = self.state.lock() else {
+            return;
+        };
+        let ui_prefs = st.ui_prefs.clone();
+        drop(st);
         save_eclipse_ui_prefs(&self.storage_paths.data_dir, &ui_prefs);
     }
 
@@ -2077,8 +2125,10 @@ pub fn seek_ms(state: State<'_, Arc<EclipseBackend>>, position_ms: u64) -> FullS
     state.build_full_state()
 }
 
+/// Sets the dock volume. The slider calls this on every step of a drag, so it writes the volume to
+/// disk only when `save` is set, once the slider is released.
 #[tauri::command]
-pub fn set_volume(state: State<'_, Arc<EclipseBackend>>, volume: f32) {
+pub fn set_volume(state: State<'_, Arc<EclipseBackend>>, volume: f32, save: Option<bool>) {
     let clamped = volume.clamp(0.0, 1.0);
     if let Ok(mut st) = state.state.lock() {
         st.logical_volume = clamped;
@@ -2088,15 +2138,19 @@ pub fn set_volume(state: State<'_, Arc<EclipseBackend>>, volume: f32) {
         } else {
             st.muted = true;
         }
+        st.remember_volume();
     }
     let _ = state.engine.set_volume(clamped);
+    if save == Some(true) {
+        state.save_ui_prefs();
+    }
 }
 
 #[tauri::command]
 pub fn toggle_mute(state: State<'_, Arc<EclipseBackend>>) -> FullStateDto {
     let next_vol = {
         let mut st = state.state.lock().expect("state mutex");
-        if st.muted {
+        let next_vol = if st.muted {
             st.muted = false;
             let restored = st.pre_mute_volume.max(0.05);
             st.logical_volume = restored;
@@ -2108,9 +2162,12 @@ pub fn toggle_mute(state: State<'_, Arc<EclipseBackend>>) -> FullStateDto {
             st.muted = true;
             st.logical_volume = 0.0;
             0.0
-        }
+        };
+        st.remember_volume();
+        next_vol
     };
     let _ = state.engine.set_volume(next_vol);
+    state.save_ui_prefs();
     state.build_full_state()
 }
 
@@ -3093,6 +3150,11 @@ mod tests {
         );
         assert!(!parsed.stream_overlay_show_next);
         assert_eq!(
+            parsed.saved_volume(),
+            (1.0, false),
+            "full volume until it is changed"
+        );
+        assert_eq!(
             parsed.overlay_options(),
             OverlayOptions::default(),
             "the overlay looks the same after an update"
@@ -3148,6 +3210,82 @@ mod tests {
         assert_eq!(normalize_panel_color(" Cover "), "cover");
         assert_eq!(normalize_panel_color("custom"), "custom");
         assert_eq!(normalize_panel_color("rainbow"), "theme");
+    }
+
+    fn runtime_with(ui_prefs: EclipseUiPrefs) -> AppRuntimeState {
+        AppRuntimeState {
+            tracks: Vec::new(),
+            albums: Vec::new(),
+            artists: Vec::new(),
+            folders: Vec::new(),
+            watched_folders: Vec::new(),
+            queue_ids: Vec::new(),
+            current_index: None,
+            pending_resume_position_ms: None,
+            shuffle_enabled: false,
+            shuffle_order: Vec::new(),
+            shuffle_cursor: 0,
+            repeat_mode: RepeatMode::Off,
+            logical_volume: 1.0,
+            muted: false,
+            pre_mute_volume: 1.0,
+            prefs: UserPreferences::default(),
+            ui_prefs,
+            devices: Vec::new(),
+            artwork_cache_bytes: 0,
+            artwork_cache_files: 0,
+            scanning: false,
+            status_banner: None,
+        }
+    }
+
+    /// Saves the volume the way the app does on exit, then starts a new session from the file.
+    fn relaunch(st: &mut AppRuntimeState) -> AppRuntimeState {
+        st.remember_volume();
+        let json = serde_json::to_string(&st.ui_prefs).expect("serialize EclipseUiPrefs");
+        let mut next = runtime_with(serde_json::from_str(&json).expect("deserialize"));
+        next.restore_volume();
+        next
+    }
+
+    #[test]
+    fn volume_carries_over_to_the_next_launch() {
+        let mut st = runtime_with(EclipseUiPrefs::default());
+        st.restore_volume();
+        assert_eq!((st.logical_volume, st.muted), (1.0, false), "first launch");
+
+        st.logical_volume = 0.5;
+        st.pre_mute_volume = 0.5;
+        let next = relaunch(&mut st);
+        assert_eq!(
+            (next.logical_volume, next.muted, next.pre_mute_volume),
+            (0.5, false, 0.5)
+        );
+
+        st.muted = true;
+        st.logical_volume = 0.0;
+        let next = relaunch(&mut st);
+        assert_eq!(
+            (next.logical_volume, next.muted, next.pre_mute_volume),
+            (0.0, true, 0.5),
+            "starts muted, and unmuting returns to 50%"
+        );
+    }
+
+    #[test]
+    fn damaged_saved_volume_falls_back_safely() {
+        let saved = |volume, muted| {
+            EclipseUiPrefs {
+                volume,
+                muted,
+                ..EclipseUiPrefs::default()
+            }
+            .saved_volume()
+        };
+        assert_eq!(saved(f32::NAN, false), (1.0, false));
+        assert_eq!(saved(4.0, false), (1.0, false));
+        assert_eq!(saved(-1.0, false), (0.0, true));
+        assert_eq!(saved(0.3, true), (0.3, true));
     }
 
     #[test]

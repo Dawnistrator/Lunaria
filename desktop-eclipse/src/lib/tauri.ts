@@ -26,7 +26,8 @@ export const api = {
   nextTrack: () => invoke<FullStateDto>("next_track"),
   prevTrack: () => invoke<FullStateDto>("prev_track"),
   seekMs: (positionMs: number) => invoke<FullStateDto>("seek_ms", { positionMs }),
-  setVolume: (volume: number) => invoke<void>("set_volume", { volume }),
+  /** `save` writes the volume to disk, so the next launch starts at it. */
+  setVolume: (volume: number, save = false) => invoke<void>("set_volume", { volume, save }),
   toggleMute: () => invoke<FullStateDto>("toggle_mute"),
   setSpeed: (speed: number) => invoke<FullStateDto>("set_speed", { speed }),
   toggleShuffle: () => invoke<FullStateDto>("toggle_shuffle"),
