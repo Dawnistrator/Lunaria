@@ -46,6 +46,14 @@ export interface DesktopReleaseInfo {
   htmlUrl: string;
   assets: DesktopAsset[];
   editions: Record<WindowsEditionId, DesktopAsset[]>;
+  editionReleases?: Record<WindowsEditionId, DesktopEditionReleaseInfo | null>;
+}
+
+export interface DesktopEditionReleaseInfo {
+  tagName: string;
+  name: string;
+  publishedAt: string;
+  htmlUrl: string;
 }
 
 export interface ReleaseResult {
@@ -209,6 +217,15 @@ export const FALLBACK_WINDOWS_RELEASE: DesktopReleaseInfo = {
     standard: FALLBACK_WINDOWS_STANDARD_ASSETS,
     eclipse: [],
   },
+  editionReleases: {
+    standard: {
+      tagName: "win-v1.0.0",
+      name: "Lunaria Windows win-v1.0.0",
+      publishedAt: "2026-11-28T00:36:50Z",
+      htmlUrl: "https://github.com/Dawnistrator/Lunaria/releases/tag/win-v1.0.0",
+    },
+    eclipse: null,
+  },
 };
 
 const EDITION_ABI_ORDER: Record<AndroidEditionId, string[]> = {
@@ -347,7 +364,7 @@ interface GitHubAssetDto {
   browser_download_url: string;
 }
 
-interface GitHubReleaseDto {
+export interface GitHubReleaseDto {
   tag_name: string;
   name?: string;
   published_at?: string;
@@ -355,6 +372,126 @@ interface GitHubReleaseDto {
   draft?: boolean;
   prerelease?: boolean;
   assets?: GitHubAssetDto[];
+}
+
+const WINDOWS_TAG_PATTERNS: Record<WindowsEditionId, RegExp> = {
+  standard: /^win-v\d+\.\d+\.\d+$/i,
+  eclipse: /^eclipse-win-v\d+\.\d+\.\d+$/i,
+};
+
+function isUsableWindowsAsset(asset: GitHubAssetDto, edition: WindowsEditionId): boolean {
+  const namePattern =
+    edition === "eclipse"
+      ? /^Lunaria-Eclipse-v\d+\.\d+\.\d+-windows-x64-(?:setup\.exe|portable\.zip)$/i
+      : /^Lunaria-v\d+\.\d+\.\d+-windows-x64-(?:setup\.exe|portable\.zip)$/i;
+  return namePattern.test(asset.name) && isTrustedGitHubUrl(asset.browser_download_url);
+}
+
+function isEligibleWindowsRelease(release: GitHubReleaseDto, edition: WindowsEditionId): boolean {
+  return (
+    !release.draft &&
+    !release.prerelease &&
+    WINDOWS_TAG_PATTERNS[edition].test(release.tag_name)
+  );
+}
+
+export interface WindowsReleaseSources {
+  standard: GitHubReleaseDto | null;
+  eclipse: GitHubReleaseDto | null;
+}
+
+export function selectWindowsReleaseSources(releases: GitHubReleaseDto[]): WindowsReleaseSources {
+  const standard = releases.find(
+    (release) =>
+      isEligibleWindowsRelease(release, "standard") &&
+      (release.assets ?? []).some((asset) => isUsableWindowsAsset(asset, "standard")),
+  ) ?? null;
+
+  const standaloneEclipse = releases.find(
+    (release) =>
+      isEligibleWindowsRelease(release, "eclipse") &&
+      (release.assets ?? []).some((asset) => isUsableWindowsAsset(asset, "eclipse")),
+  );
+
+  const bundledEclipse = releases.find(
+    (release) =>
+      isEligibleWindowsRelease(release, "standard") &&
+      (release.assets ?? []).some((asset) => isUsableWindowsAsset(asset, "eclipse")),
+  );
+
+  return { standard, eclipse: standaloneEclipse ?? bundledEclipse ?? null };
+}
+
+export function selectAndroidReleaseSource(releases: GitHubReleaseDto[]): GitHubReleaseDto | null {
+  return (
+    releases.find(
+      (release) =>
+        !release.draft &&
+        !/^(?:win-|eclipse-win-)/i.test(release.tag_name) &&
+        (release.assets ?? []).some((asset) => asset.name.toLowerCase().endsWith(".apk")),
+    ) ?? null
+  );
+}
+
+function desktopEditionReleaseInfo(release: GitHubReleaseDto): DesktopEditionReleaseInfo {
+  const tagName = release.tag_name || FALLBACK_WINDOWS_RELEASE.tagName;
+  return {
+    tagName,
+    name: release.name || `Lunaria Windows ${tagName}`,
+    publishedAt: release.published_at || "",
+    htmlUrl: isTrustedGitHubUrl(release.html_url) ? release.html_url : GITHUB_RELEASES_URL,
+  };
+}
+
+function parseDesktopAssets(
+  release: GitHubReleaseDto,
+  edition: WindowsEditionId,
+  shaMap: Record<string, string>,
+): DesktopAsset[] {
+  return sortDesktopAssets(
+    (release.assets ?? [])
+      .filter((asset) => isUsableWindowsAsset(asset, edition))
+      .map((asset) => {
+        const isPortable = asset.name.toLowerCase().endsWith(".zip");
+        return {
+          edition,
+          kind: (isPortable ? "portable" : "installer") as "installer" | "portable",
+          label: isPortable ? "Portable ZIP" : "Windows Installer",
+          fileName: asset.name,
+          sizeBytes: asset.size,
+          sizeFormatted: formatBytes(asset.size),
+          sha256: shaMap[asset.name] ?? "",
+          downloadUrl: asset.browser_download_url,
+        };
+      }),
+  );
+}
+
+export function buildWindowsReleaseInfo(
+  sources: WindowsReleaseSources,
+  shaMaps: Record<string, Record<string, string>> = {},
+): DesktopReleaseInfo {
+  const standardAssets = sources.standard
+    ? parseDesktopAssets(sources.standard, "standard", shaMaps[sources.standard.tag_name] ?? {})
+    : FALLBACK_WINDOWS_RELEASE.editions.standard;
+  const eclipseAssets = sources.eclipse
+    ? parseDesktopAssets(sources.eclipse, "eclipse", shaMaps[sources.eclipse.tag_name] ?? {})
+    : FALLBACK_WINDOWS_RELEASE.editions.eclipse;
+  const standardInfo = sources.standard
+    ? desktopEditionReleaseInfo(sources.standard)
+    : FALLBACK_WINDOWS_RELEASE.editionReleases?.standard ?? null;
+  const eclipseInfo = sources.eclipse ? desktopEditionReleaseInfo(sources.eclipse) : null;
+  const primaryInfo = standardInfo ?? FALLBACK_WINDOWS_RELEASE.editionReleases?.standard;
+
+  return {
+    tagName: primaryInfo?.tagName ?? FALLBACK_WINDOWS_RELEASE.tagName,
+    name: primaryInfo?.name ?? FALLBACK_WINDOWS_RELEASE.name,
+    publishedAt: primaryInfo?.publishedAt ?? FALLBACK_WINDOWS_RELEASE.publishedAt,
+    htmlUrl: primaryInfo?.htmlUrl ?? FALLBACK_WINDOWS_RELEASE.htmlUrl,
+    assets: [...standardAssets, ...eclipseAssets],
+    editions: { standard: standardAssets, eclipse: eclipseAssets },
+    editionReleases: { standard: standardInfo, eclipse: eclipseInfo },
+  };
 }
 
 async function fetchShaMap(
@@ -391,7 +528,7 @@ export async function fetchLatestRelease(forceFresh = false): Promise<ReleaseRes
     }
 
     const response = await fetch(
-      "https://api.github.com/repos/Dawnistrator/Lunaria/releases?per_page=15",
+      "https://api.github.com/repos/Dawnistrator/Lunaria/releases?per_page=100",
       {
         headers,
         ...(forceFresh ? { cache: "no-store" as const } : { next: { revalidate: 3600 } }),
@@ -408,79 +545,36 @@ export async function fetchLatestRelease(forceFresh = false): Promise<ReleaseRes
       return { release: FALLBACK_RELEASE, windowsRelease: FALLBACK_WINDOWS_RELEASE, source: "fallback" };
     }
 
-    const androidDto = releases.find(
-      (r) =>
-        !r.draft &&
-        !r.tag_name.startsWith("win-") &&
-        (r.assets ?? []).some((a) => a.name.toLowerCase().endsWith(".apk")),
-    );
+    const androidDto = selectAndroidReleaseSource(releases);
 
-    const windowsDto = releases.find(
-      (r) =>
-        !r.draft &&
-        r.tag_name.startsWith("win-") &&
-        (r.assets ?? []).some((a) => /\.(exe|zip)$/i.test(a.name)),
+    const windowsSources = selectWindowsReleaseSources(releases);
+    const windowsSourceReleases = Array.from(
+      new Map(
+        [windowsSources.standard, windowsSources.eclipse]
+          .filter((release): release is GitHubReleaseDto => Boolean(release))
+          .map((release) => [release.tag_name, release]),
+      ).values(),
     );
-
-    const [androidShaMap, windowsShaMap] = await Promise.all([
+    const [androidShaMap, ...windowsShaMapsByRelease] = await Promise.all([
       androidDto
         ? fetchShaMap(androidDto.assets ?? [], forceFresh)
         : Promise.resolve<Record<string, string>>({}),
-      windowsDto
-        ? fetchShaMap(windowsDto.assets ?? [], forceFresh)
-        : Promise.resolve<Record<string, string>>({}),
+      ...windowsSourceReleases.map((release) =>
+        fetchShaMap(release.assets ?? [], forceFresh),
+      ),
     ]);
-
-    const windowsRelease: DesktopReleaseInfo | null = windowsDto
-      ? (() => {
-          const parsedDesktop: DesktopAsset[] = (windowsDto.assets ?? [])
-            .filter(
-              (a) =>
-                /\.(exe|zip)$/i.test(a.name) && isTrustedGitHubUrl(a.browser_download_url),
-            )
-            .map((asset) => {
-              const isPortable = asset.name.toLowerCase().endsWith(".zip");
-              return {
-                edition: detectWindowsEdition(asset.name),
-                kind: (isPortable ? "portable" : "installer") as "installer" | "portable",
-                label: isPortable ? "Portable ZIP" : "Windows Installer",
-                fileName: asset.name,
-                sizeBytes: asset.size,
-                sizeFormatted: formatBytes(asset.size),
-                sha256: windowsShaMap[asset.name] ?? "",
-                downloadUrl: asset.browser_download_url,
-              };
-            });
-
-          const standardAssets = sortDesktopAssets(
-            parsedDesktop.filter((a) => a.edition === "standard"),
-          );
-          const eclipseAssets = sortDesktopAssets(
-            parsedDesktop.filter((a) => a.edition === "eclipse"),
-          );
-          const deskAssets = [...standardAssets, ...eclipseAssets];
-
-          if (deskAssets.length === 0) return null;
-          return {
-            tagName: windowsDto.tag_name,
-            name: windowsDto.name || `Lunaria Desktop ${windowsDto.tag_name}`,
-            publishedAt: windowsDto.published_at || "",
-            htmlUrl: isTrustedGitHubUrl(windowsDto.html_url)
-              ? windowsDto.html_url
-              : GITHUB_RELEASES_URL,
-            assets: deskAssets,
-            editions: {
-              standard: standardAssets,
-              eclipse: eclipseAssets,
-            },
-          };
-        })()
-      : null;
+    const windowsShaMaps = Object.fromEntries(
+      windowsSourceReleases.map((release, index) => [
+        release.tag_name,
+        windowsShaMapsByRelease[index],
+      ]),
+    );
+    const windowsRelease = buildWindowsReleaseInfo(windowsSources, windowsShaMaps);
 
     if (!androidDto) {
       return {
         release: FALLBACK_RELEASE,
-        windowsRelease: windowsRelease ?? FALLBACK_WINDOWS_RELEASE,
+        windowsRelease,
         source: "fallback",
       };
     }
@@ -491,7 +585,7 @@ export async function fetchLatestRelease(forceFresh = false): Promise<ReleaseRes
     if (rawApkAssets.length === 0) {
       return {
         release: FALLBACK_RELEASE,
-        windowsRelease: windowsRelease ?? FALLBACK_WINDOWS_RELEASE,
+        windowsRelease,
         source: "fallback",
       };
     }
@@ -550,7 +644,7 @@ export async function fetchLatestRelease(forceFresh = false): Promise<ReleaseRes
         assets,
         editions,
       },
-      windowsRelease: windowsRelease ?? FALLBACK_WINDOWS_RELEASE,
+      windowsRelease,
       source: "github",
     };
   } catch {

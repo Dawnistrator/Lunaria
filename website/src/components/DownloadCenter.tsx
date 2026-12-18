@@ -51,6 +51,20 @@ function getWindowsEditionAssets(
   return edition === "standard" ? windowsRelease.assets : [];
 }
 
+function getWindowsEditionRelease(
+  windowsRelease: DesktopReleaseInfo | null,
+  edition: WindowsEditionId,
+) {
+  if (!windowsRelease) return null;
+  const editionReleases = windowsRelease.editionReleases;
+  if (editionReleases && Object.prototype.hasOwnProperty.call(editionReleases, edition)) {
+    return editionReleases[edition];
+  }
+  return edition === "standard" || getWindowsEditionAssets(windowsRelease, edition).length > 0
+    ? windowsRelease
+    : null;
+}
+
 export function DownloadCenter({
   initialRelease,
   initialWindowsRelease = null,
@@ -117,6 +131,7 @@ export function DownloadCenter({
   const activeWinEditionMeta =
     winEditions.find((item) => item.id === selectedWinEdition) ?? winEditions[0];
   const winEditionAssets = getWindowsEditionAssets(windowsRelease, selectedWinEdition);
+  const activeWindowsRelease = getWindowsEditionRelease(windowsRelease, selectedWinEdition);
 
   const handleSelectEdition = (nextEdition: AndroidEditionId) => {
     setSelectedEdition(nextEdition);
@@ -786,9 +801,9 @@ export function DownloadCenter({
               <span className="caption-4 mono-tabular px-2.5 py-1 text-[var(--text-secondary)] lunaria-raised">
                 {copy.download.windows.badge}
               </span>
-              {windowsRelease && (
+              {activeWindowsRelease && (
                 <span className="caption-4 mono-tabular text-[var(--accent)]">
-                  {windowsRelease.tagName}
+                  {activeWindowsRelease.tagName}
                 </span>
               )}
             </div>
@@ -882,7 +897,8 @@ export function DownloadCenter({
                       {activeWinEditionMeta.stackLabel}
                     </div>
                     <div className="title-3 mono-tabular mt-1 text-[var(--text-primary)]">
-                      {activeWinEditionMeta.name} · {windowsRelease.tagName}
+                      {activeWinEditionMeta.name}
+                      {activeWindowsRelease ? ` · ${activeWindowsRelease.tagName}` : ""}
                     </div>
                   </div>
 
@@ -910,7 +926,7 @@ export function DownloadCenter({
                     ))}
 
                     <a
-                      href={windowsRelease.htmlUrl || GITHUB_RELEASES_URL}
+                      href={activeWindowsRelease?.htmlUrl || GITHUB_RELEASES_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 py-2 text-center no-underline sm:w-auto"
@@ -1051,7 +1067,7 @@ export function DownloadCenter({
 
                   <div className="flex flex-col gap-3 sm:flex-row lg:shrink-0 lg:flex-col lg:items-end">
                     <a
-                      href={windowsRelease?.htmlUrl || GITHUB_RELEASES_URL}
+                      href={activeWindowsRelease?.htmlUrl || GITHUB_RELEASES_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 py-2 text-center no-underline sm:w-auto"

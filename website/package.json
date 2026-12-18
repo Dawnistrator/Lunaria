@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test src/lib/releases.test.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
