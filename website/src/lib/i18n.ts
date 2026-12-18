@@ -8,15 +8,11 @@ export interface SignalStage {
   detail: string;
 }
 
-export interface ScreenItem {
-  id: "now-playing" | "home" | "library" | "equalizer";
-  label: string;
-  src: string;
-  alt: string;
-  width: number;
-  height: number;
+export interface TrackItem {
+  id: "now-playing" | "home" | "library" | "equalizer" | "auto";
   title: string;
-  description: string;
+  tag: string;
+  detail: string;
   specs: string[];
 }
 
@@ -45,13 +41,51 @@ export interface WindowsEditionCopy {
   summary: string;
 }
 
+export interface EditionShot {
+  src: string;
+  label: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
+export interface EditionGuideItem {
+  id: "standard" | "eclipse" | "classic";
+  name: string;
+  minOs: string;
+  stack: string;
+  look: string;
+  bestFor: string;
+  highlights: string[];
+  shots: EditionShot[];
+}
+
+const phoneShot = (file: string, label: string, alt: string): EditionShot => ({
+  src: `/screenshots/editions/${file}.webp`,
+  label,
+  alt,
+  width: 720,
+  height: 1504,
+});
+
+const desktopShot = (file: string, label: string, alt: string): EditionShot => ({
+  src: `/screenshots/editions/${file}.webp`,
+  label,
+  alt,
+  width: 1600,
+  height: 860,
+});
+
 const en = {
   skipToContent: "Skip to main content",
   nav: {
     primaryNavLabel: "Primary",
+    stripLeft: "LUN-001 · Offline hi-res music player · Android & Windows",
+    stripRight: "Liner notes · {tag} · GPL-3.0",
     signalPath: "Signal path",
     features: "Features",
     privacy: "Privacy",
+    editions: "Editions",
     download: "Download",
     faq: "FAQ",
     downloadCta: "Download APK",
@@ -66,22 +100,27 @@ const en = {
     },
   },
   hero: {
-    headline: "Your local music,\nplayed bit for bit.",
+    kicker: "Side A · Track 00 · Intro",
+    headline: "Your local music, played",
+    headlineAccent: "bit for bit",
+    bubble: "No accounts. No tracking. Just your files.",
     subheadline:
-      "An offline Android player for FLAC, WAV, ALAC, and MP3 libraries with a 32-bit float DSP chain, USB DAC bit-perfect output, and no internet permission.",
+      "An offline music player for Android and Windows. It plays your FLAC, WAV, ALAC, and MP3 library through a 32-bit float DSP chain and sends bit-perfect output to USB DACs.",
     primaryCta: "Download Lunaria v1.1.0",
     secondaryCta: "View source on GitHub",
     proofLine: "Android 6.0+ (3 editions) · Windows 10/11 · No accounts or telemetry · GPL-3.0 open source",
-    heroImageAlt: "Lunaria Now Playing screen playing Paradise by Coldplay with album cover colors and seekbar",
   },
   signal: {
-    sectionLabel: "Honest audio routing",
-    heading: "See every step between your file and your output device.",
-    lead: "Most Android music apps resample tracks silently or phone home in the background. Switch modes below to inspect the real audio chain Lunaria builds inside ExoPlayer and AudioFlinger.",
+    sectionLabel: "Track 01 · Honest audio routing",
+    modeLabel: "Audio mode",
+    heading: "See every step between your file and your output device",
+    lead: "Lunaria builds its audio chain inside ExoPlayer and AudioFlinger. Switch modes to see what happens to your file in each one.",
     modes: {
       dsp: {
         tabLabel: "DSP 32-bit Float",
         summary: "End-to-end 32-bit PCM float chain keeping EQ, ReplayGain, and variable speed clean.",
+        shout: "32-bit float",
+        bubble: "Float headroom all the way to the output.",
         stages: [
           {
             id: "source",
@@ -116,6 +155,8 @@ const en = {
       purist: {
         tabLabel: "Purist Bit-Perfect",
         summary: "Direct native sample rate and bit depth handoff for USB DACs and Android 13+ mixers.",
+        shout: "Zero DSP",
+        bubble: "Bit-perfect, straight to the DAC.",
         stages: [
           {
             id: "source",
@@ -150,82 +191,157 @@ const en = {
     },
   },
   capabilities: {
-    sectionLabel: "Built for owned libraries",
-    screenSelectorLabel: "App screen selector",
-    heading: "Designed for real local folders, not streaming feeds.",
-    lead: "Inspect Lunaria across its four core screens while seeing the engineering modules underneath.",
-    screens: [
+    sectionLabel: "Tracks 02 – 06 · Features",
+    heading: "What's on the record",
+    lead: "Built for folders of files you own, not streaming feeds.",
+    tracks: [
       {
         id: "now-playing",
-        label: "Now Playing",
-        src: "/screenshots/now-playing.png",
-        alt: "Lunaria Now Playing screen with dynamic artwork colors and symmetrical signal path controls",
-        width: 720,
-        height: 1507,
         title: "Adaptive Now Playing",
-        description:
+        tag: "Cover-tinted",
+        detail:
           "Extracts tonal Material 3 palettes directly from each album cover, shows a live Canvas wavy seekbar while playing, and keeps quick access to lyrics, 10-band EQ, sleep timer, playback speed, queue, and signal diagnostics.",
         specs: ["Dynamic artwork seed extraction", "0.5x to 2.0x speed control", "Audio Signal Path sheet"],
       },
       {
         id: "home",
-        label: "Home",
-        src: "/screenshots/home.png",
-        alt: "Lunaria Home screen showing song stats, smart playlists, album spotlight, and mini player",
-        width: 720,
-        height: 1507,
-        title: "Library Overview & Smart Lists",
-        description:
+        title: "Library overview & smart lists",
+        tag: "On-device stats",
+        detail:
           "Launches straight into your scanned local collection with quick shuffle, local Listening Insights stored exclusively in Room on your device, Album Spotlight, and automatic Smart Playlists.",
         specs: ["Room local play history", "Forgotten Gems & Hi-Res picks", "Floating persistent mini-player"],
       },
       {
         id: "library",
-        label: "Library",
-        src: "/screenshots/library.png",
-        alt: "Lunaria Library Artists tab with expressive Material 3 shape frames",
-        width: 720,
-        height: 1507,
-        title: "Folders, Tags & Virtual CUE",
-        description:
+        title: "Folders, tags & virtual CUE",
+        tag: "In-file edits",
+        detail:
           "Browse by songs, albums, artists, folders, or playlists. Edit FLAC, MP3, and MP4/M4A metadata tags and album art directly inside the files with Android 11+ MediaStore write consent, or split single-file .cue rips virtually.",
         specs: ["Pure-Kotlin FLAC / ID3v2 / MP4 writer", "M3U8 import & export", "Folder whitelist / blacklist"],
       },
       {
         id: "equalizer",
-        label: "Equalizer & DSP",
-        src: "/screenshots/equalizer.png",
-        alt: "Lunaria Equalizer and DSP screen displaying 10-band sliders and AutoEQ import",
-        width: 720,
-        height: 1507,
-        title: "10-Band EQ, AutoEQ & Mix Controls",
-        description:
+        title: "10-band EQ, AutoEQ & mix",
+        tag: "32-bit float",
+        detail:
           "Fine-tune playback with lock-free RBJ biquad filters, built-in headphone/speaker presets, parametric AutoEQ .txt profile imports, ReplayGain Track/Album preamp, L/R channel balance, mono downmix, and crossfade.",
         specs: ["32-bit float headroom", "AutoEQ .txt parser", "Zero-drop live updates"],
       },
-    ] as ScreenItem[],
-    pillarsHeading: "Also built in",
-    pillars: [
       {
-        title: "In-File Tag & Cover Editor",
-        detail: "Streaming Kotlin writers modify FLAC Vorbis comments, ID3v2 frames, and MP4 ilst atoms safely with chunk offset shifting.",
+        id: "auto",
+        title: "Android Auto & home widget",
+        tag: "Media3 · Glance",
+        detail:
+          "Includes MediaLibraryService browsing for cars plus a Jetpack Glance widget synced to active playback state.",
+        specs: ["MediaLibraryService for Android Auto", "Jetpack Glance home widget"],
+      },
+    ] as TrackItem[],
+  },
+  editions: {
+    sectionLabel: "Five pressings, one engine",
+    heading: "Which Lunaria fits your device?",
+    lead: "Every edition plays your files through the same offline audio engine. They differ in how they look, which devices they run on, and the extras around playback.",
+    tabs: { android: "Android", windows: "Windows" },
+    bestForLabel: "Best for",
+    downloadCta: "Download {name}",
+    sharedNote: {
+      android: "Each edition has its own package ID, so you can install all three side by side and keep the one you like.",
+      windows: "Both editions read the same library database, so you can switch between them without scanning again.",
+    },
+    android: [
+      {
+        id: "standard",
+        name: "Lunaria",
+        minOs: "Android 8.0+",
+        stack: "com.lunaria.music",
+        look: "Material 3 Expressive. The colors follow the cover of the song that is playing.",
+        bestFor: "Recent phones, when you want every feature.",
+        highlights: [
+          "Home screen widget and Android Auto",
+          "Tag and cover editor that writes into the file itself",
+          "Smart playlists, listening stats, and virtual CUE tracks",
+        ],
+        shots: [
+          phoneShot("android-lunaria-now-playing", "Now Playing", "Lunaria Now Playing screen tinted to match the album cover, with lyrics, EQ, timer, speed, and queue buttons"),
+          phoneShot("android-lunaria-library", "Library", "Lunaria Library on the Albums tab, a two-column grid of album covers"),
+        ],
       },
       {
-        title: "Android Auto & Home Widget",
-        detail: "Includes MediaLibraryService browsing for cars plus a Jetpack Glance widget synced to active playback state.",
+        id: "eclipse",
+        name: "Lunaria Eclipse",
+        minOs: "Android 7.0+",
+        stack: "com.lunaria.music.eclipse",
+        look: "Dark glass on black, built without Material 3. Swipe the cover to change songs and pull down to close the player.",
+        bestFor: "Bluetooth earbuds and LDAC headphones, or anyone who likes a dark player.",
+        highlights: [
+          "Keeps an EQ profile for each Bluetooth or wired device and loads it when you connect",
+          "10-band EQ with a live frequency curve",
+          "Artwork, lyrics, and queue on one player screen",
+        ],
+        shots: [
+          phoneShot("android-eclipse-now-playing", "Now Playing", "Lunaria Eclipse player on a dark red glass background with Artwork, Lyrics, and Queue tabs"),
+          phoneShot("android-eclipse-library", "Library", "Lunaria Eclipse Library on the Albums tab, album covers in glass cards"),
+        ],
       },
       {
-        title: "Three Android Editions & TWS Auto-EQ",
-        detail: "Choose Lunaria (Material 3 Expressive, Android 8.0+), Lunaria Eclipse (Dark Glass on Compose Foundation with zero Material 3 and per-device Bluetooth LDAC Auto-EQ, Android 7.0+), or Lunaria Classic (lightweight XML Views, Android 6.0+).",
+        id: "classic",
+        name: "Lunaria Classic",
+        minOs: "Android 6.0+",
+        stack: "com.lunaria.music.legacy",
+        look: "Plain native Android screens: a song list, a folder view, and a simple player.",
+        bestFor: "Android 6 and 7 phones, music players (DAPs), and phones with little RAM.",
+        highlights: [
+          "Classic Android views that stay quick on slow hardware",
+          "Album art cache that uses half the memory (RGB_565)",
+          "32-bit ARM build (armeabi-v7a) for older devices",
+        ],
+        shots: [
+          phoneShot("android-classic-now-playing", "Now Playing", "Lunaria Classic player with the cover, a flat progress bar, and five playback buttons"),
+          phoneShot("android-classic-library", "Songs", "Lunaria Classic song list with codec badges and Songs and Folders tabs"),
+        ],
       },
-    ],
+    ] as EditionGuideItem[],
+    windows: [
+      {
+        id: "standard",
+        name: "Lunaria",
+        minOs: "Windows 10/11",
+        stack: "Rust + Slint",
+        look: "A compact workspace: sidebar, track list, and a side panel for Now Playing, queue, lyrics, and signal path.",
+        bestFor: "Older or low-power PCs, and anyone who wants one small program.",
+        highlights: [
+          "Native Rust app in a single .exe",
+          "Optional software renderer that uses no graphics memory",
+          "Media keys, lock screen, and taskbar controls",
+        ],
+        shots: [
+          desktopShot("windows-lunaria", "Home", "Lunaria for Windows: sidebar, Hi-Res track list with smart playlists, and a Now Playing panel on the right"),
+        ],
+      },
+      {
+        id: "eclipse",
+        name: "Lunaria Eclipse",
+        minOs: "Windows 10/11",
+        stack: "Tauri + React",
+        look: "A dark home built around album covers, laid out like a streaming app.",
+        bestFor: "People who pick music by album art, and streamers.",
+        highlights: [
+          "Lyrics synced word by word (Enhanced LRC)",
+          "Stream overlay for OBS: card, vinyl, slim bar, or lyrics",
+          "Frees its interface memory while it sits in the tray",
+        ],
+        shots: [
+          desktopShot("windows-eclipse", "Home", "Lunaria Eclipse for Windows: a row of album covers, Listen again, and From your library lists"),
+        ],
+      },
+    ] as EditionGuideItem[],
   },
   tagline: {
     lines: ["Music you already own", "deserves a player with no accounts or tracking."],
   },
   privacy: {
-    sectionLabel: "Privacy",
-    heading: "No accounts, no analytics, no telemetry.",
+    sectionLabel: "Track 07 · Privacy",
+    heading: "No accounts, no analytics, no telemetry",
     body: "All three Android editions of Lunaria (Standard, Eclipse, and Classic) declare neither INTERNET nor ACCESS_NETWORK_STATE in AndroidManifest.xml. Lunaria Eclipse for Windows has one optional online feature: it can look up album covers for Discord through MusicBrainz. It is off by default. No edition includes analytics SDKs, crash reporters, or account prompts.",
     verifyLabel: "Verify any release APK yourself with Android Build Tools:",
     verifyCommand: "aapt2 dump permissions Lunaria-v1.1.0-arm64-v8a.apk",
@@ -241,9 +357,17 @@ const en = {
     ],
   },
   download: {
-    sectionLabel: "Signed GitHub releases",
-    heading: "Download Lunaria for Android.",
+    sectionLabel: "Credits & download",
+    heading: "Download Lunaria for Android",
     lead: "Pick your preferred Android edition first, then download the APK signed with the Dawn Studio release key, checked with aapt2 for internet permissions, and paired with SHA-256 checksums.",
+    creditsLabel: "Release credits",
+    credits: [
+      { term: "APK signing", value: "Dawn Studio release key" },
+      { term: "Permissions check", value: "aapt2 dump permissions" },
+      { term: "Checksums", value: "SHA-256 next to each file" },
+      { term: "Accounts", value: "None" },
+      { term: "License", value: "GPL-3.0" },
+    ],
     checkLatest: "Check latest release",
     checkingLatest: "Checking GitHub...",
     sourceLive: "Synced with GitHub Releases",
@@ -286,7 +410,7 @@ const en = {
         iconColorLabel: "Pure Black",
         packageId: "com.lunaria.music.eclipse",
         gradleCmd: "./gradlew :app-modern:assembleRelease",
-        summary: "Bespoke dark glass UI on pure Compose Foundation (zero Material 3), gesture player, 10-band Bode DSP, and per-device TWS/LDAC Auto-EQ.",
+        summary: "Dark glass interface built on Compose Foundation without Material 3, with a gesture player, 10-band Bode DSP, and per-device TWS/LDAC Auto-EQ.",
       },
       {
         id: "classic",
@@ -323,7 +447,7 @@ const en = {
           stackLabel: "Rust + Slint 1.19 + WASAPI",
           buildCmd: "cd desktop; cargo build --release -p lunaria-desktop",
           summary:
-            "Single lightweight native executable featuring Material 3 styling, Windows SMTC & taskbar controls, optional 0-VRAM software renderer, and local Named Pipe Discord RPC.",
+            "One native executable with Material 3 styling, Windows SMTC and taskbar controls, an optional 0-VRAM software renderer, and local Named Pipe Discord RPC.",
         },
         {
           id: "eclipse",
@@ -333,14 +457,14 @@ const en = {
           stackLabel: "Tauri v2 + React 19 + WASAPI",
           buildCmd: "cd desktop-eclipse; npm run build; cd src-tauri; cargo build --release",
           summary:
-            "Dark glass desktop shell with ephemeral WebView2 tray teardown, Enhanced LRC word sync, 10-band Bode EQ with per-device Auto-EQ, and Discord RPC.",
+            "Dark glass desktop app that releases its WebView2 interface while it sits in the tray, with Enhanced LRC word sync, a 10-band Bode EQ with per-device Auto-EQ, and Discord RPC.",
         },
       ] as WindowsEditionCopy[],
     },
   },
   faq: {
-    sectionLabel: "Questions & answers",
-    heading: "Technical details before you install.",
+    sectionLabel: "Bonus tracks · Questions & answers",
+    heading: "Technical details before you install",
     items: [
       {
         question: "What is the difference between Lunaria, Lunaria Eclipse, and Lunaria Classic?",
@@ -389,19 +513,18 @@ const en = {
     ctaButton: "Download Lunaria v1.1.0",
     note: "Built for Android (Kotlin, Jetpack Compose, Media3) and Windows (Rust, Slint, Tauri v2, WASAPI). Released under GPL-3.0.",
     backToTop: "Back to top ↑",
+    endLabel: "End of side B",
     metaSuffix: "GPL-3.0 open source",
     columns: {
-      product: "Product",
+      tracklist: "Tracklist",
       project: "Project",
-      trust: "Privacy & legal",
     },
     links: {
-      github: "GitHub Repository",
+      github: "GitHub repository",
       releases: "Releases",
-      privacy: "Privacy Policy",
-      privacyChecks: "Privacy Checks",
-      license: "GPL-3.0 License",
-      issues: "Report an Issue",
+      privacy: "Privacy policy",
+      license: "GPL-3.0 license",
+      issues: "Report an issue",
     },
   },
   privacyPage: {
@@ -442,9 +565,12 @@ const id: Copy = {
   skipToContent: "Langsung ke konten utama",
   nav: {
     primaryNavLabel: "Navigasi utama",
+    stripLeft: "LUN-001 · Pemutar musik hi-res offline · Android & Windows",
+    stripRight: "Catatan sampul · {tag} · GPL-3.0",
     signalPath: "Jalur sinyal",
     features: "Fitur",
     privacy: "Privasi",
+    editions: "Edisi",
     download: "Unduh",
     faq: "FAQ",
     downloadCta: "Unduh APK",
@@ -459,22 +585,27 @@ const id: Copy = {
     },
   },
   hero: {
-    headline: "Musik lokal Anda,\ndiputar apa adanya.",
+    kicker: "Sisi A · Trek 00 · Intro",
+    headline: "Musik lokal Anda, diputar",
+    headlineAccent: "apa adanya",
+    bubble: "Tanpa akun. Tanpa pelacakan. Cukup file Anda.",
     subheadline:
-      "Pemutar musik Android offline untuk koleksi FLAC, WAV, ALAC, dan MP3 dengan mesin DSP 32-bit float, output USB DAC bit-perfect, serta tanpa izin internet.",
+      "Pemutar musik offline untuk Android dan Windows. Koleksi FLAC, WAV, ALAC, dan MP3 Anda diputar lewat mesin DSP 32-bit float, dengan output bit-perfect ke USB DAC.",
     primaryCta: "Unduh Lunaria v1.1.0",
     secondaryCta: "Lihat kode di GitHub",
     proofLine: "Android 6.0+ (3 edisi) · Windows 10/11 · Tanpa akun & telemetri · Lisensi GPL-3.0",
-    heroImageAlt: "Tampilan layar Now Playing Lunaria memutar lagu Paradise dari Coldplay dengan warna dinamis sampul album",
   },
   signal: {
-    sectionLabel: "Transparansi jalur audio",
-    heading: "Lihat setiap tahap antara file lokal dan perangkat output Anda.",
-    lead: "Banyak pemutar audio melakukan resampling diam-diam atau mengirim data di latar belakang. Pindah mode di bawah untuk melihat jalur audio nyata yang dijalankan Lunaria di dalam ExoPlayer dan AudioFlinger.",
+    sectionLabel: "Trek 01 · Transparansi jalur audio",
+    modeLabel: "Mode audio",
+    heading: "Lihat setiap tahap antara file lokal dan perangkat output Anda",
+    lead: "Lunaria menyusun jalur audionya di dalam ExoPlayer dan AudioFlinger. Ganti mode untuk melihat apa yang terjadi pada file Anda di tiap mode.",
     modes: {
       dsp: {
         tabLabel: "DSP 32-bit Float",
         summary: "Pipeline 32-bit PCM float dari awal hingga AudioTrack agar EQ, ReplayGain, dan speed tetap presisi.",
+        shout: "32-bit float",
+        bubble: "Headroom float sampai ke output.",
         stages: [
           {
             id: "source",
@@ -509,6 +640,8 @@ const id: Copy = {
       purist: {
         tabLabel: "Purist Bit-Perfect",
         summary: "Penyerahan sample rate dan bit depth asli langsung ke USB DAC atau mixer Android 13+.",
+        shout: "Tanpa DSP",
+        bubble: "Bit-perfect, langsung ke DAC.",
         stages: [
           {
             id: "source",
@@ -543,82 +676,157 @@ const id: Copy = {
     },
   },
   capabilities: {
-    sectionLabel: "Dirancang untuk koleksi pribadi",
-    screenSelectorLabel: "Pemilih layar aplikasi",
-    heading: "Fokus pada folder musik lokal, bukan algoritma streaming.",
-    lead: "Jelajahi empat layar utama Lunaria beserta kemampuan teknis di baliknya.",
-    screens: [
+    sectionLabel: "Trek 02 – 06 · Fitur",
+    heading: "Isi piringan ini",
+    lead: "Dibuat untuk folder berisi file milik Anda, bukan feed streaming.",
+    tracks: [
       {
         id: "now-playing",
-        label: "Now Playing",
-        src: "/screenshots/now-playing.png",
-        alt: "Layar Now Playing Lunaria dengan warna adaptif sampul album dan kontrol sejajar",
-        width: 720,
-        height: 1507,
-        title: "Now Playing Adaptif",
-        description:
+        title: "Now Playing adaptif",
+        tag: "Warna sampul",
+        detail:
           "Menghasilkan palet warna Material 3 dari sampul album yang sedang diputar, seekbar gelombang Canvas saat audio berjalan, serta akses cepat ke lirik, EQ 10-band, timer tidur, kecepatan putar, antrean, dan diagnostik sinyal.",
         specs: ["Ekstraksi warna sampul album", "Kecepatan putar 0.5x hingga 2.0x", "Sheet Audio Signal Path"],
       },
       {
         id: "home",
-        label: "Home",
-        src: "/screenshots/home.png",
-        alt: "Layar Home Lunaria menampilkan ringkasan lagu, smart playlist, spotlight album, dan mini player",
-        width: 720,
-        height: 1507,
-        title: "Ringkasan Koleksi & Smart Playlist",
-        description:
+        title: "Ringkasan koleksi & smart playlist",
+        tag: "Statistik lokal",
+        detail:
           "Membuka langsung daftar lagu lokal yang sudah dipindai lengkap dengan tombol acak cepat, Listening Insights yang tersimpan hanya di Room perangkat Anda, Album Spotlight, dan Smart Playlist otomatis.",
         specs: ["Riwayat putar Room lokal", "Koleksi Hi-Res & Forgotten Gems", "Mini-player melayang persisten"],
       },
       {
         id: "library",
-        label: "Library",
-        src: "/screenshots/library.png",
-        alt: "Layar Library tab Artists di Lunaria dengan bingkai avatar Material 3",
-        width: 720,
-        height: 1507,
-        title: "Folder, Editor Tag & Virtual CUE",
-        description:
+        title: "Folder, tag & CUE virtual",
+        tag: "Edit di dalam file",
+        detail:
           "Telusuri lagu, album, artis, folder, atau playlist. Ubah metadata tag serta sampul album langsung di file FLAC, MP3, dan MP4/M4A memakai izin tulis Android 11+ MediaStore, atau pecah file rip .cue secara virtual.",
         specs: ["Penulis tag FLAC / ID3v2 / MP4", "Impor & ekspor M3U8", "Filter folder whitelist / blacklist"],
       },
       {
         id: "equalizer",
-        label: "Equalizer & DSP",
-        src: "/screenshots/equalizer.png",
-        alt: "Layar Equalizer dan DSP Lunaria menampilkan slider 10-band dan impor AutoEQ",
-        width: 720,
-        height: 1507,
-        title: "Equalizer 10-Band, AutoEQ & Mix",
-        description:
+        title: "EQ 10-band, AutoEQ & mix",
+        tag: "32-bit float",
+        detail:
           "Atur suara secara langsung memakai filter RBJ biquad tanpa putus suara, preset bawaan, impor file parametrik AutoEQ .txt, preamp ReplayGain Track/Album, keseimbangan saluran L/R, audio mono, dan crossfade.",
         specs: ["Headroom 32-bit float", "Parser profil AutoEQ .txt", "Pembaruan DSP real-time"],
       },
-    ] as ScreenItem[],
-    pillarsHeading: "Fitur pelengkap sistem",
-    pillars: [
       {
-        title: "Editor Tag & Sampul di Dalam File",
-        detail: "Ditulis langsung dalam Kotlin untuk komentar Vorbis FLAC, frame ID3v2 MP3, dan atom ilst MP4 dengan pergeseran offset stco/co64.",
+        id: "auto",
+        title: "Android Auto & widget layar utama",
+        tag: "Media3 · Glance",
+        detail:
+          "Mendukung browsing MediaLibraryService di Android Auto serta widget Jetpack Glance yang tersinkronisasi dengan pemutaran aktif.",
+        specs: ["MediaLibraryService untuk Android Auto", "Widget Jetpack Glance"],
+      },
+    ] as TrackItem[],
+  },
+  editions: {
+    sectionLabel: "Lima edisi, satu mesin audio",
+    heading: "Lunaria mana yang cocok untuk perangkat Anda?",
+    lead: "Semua edisi memutar file Anda dengan mesin audio offline yang sama. Bedanya ada di tampilan, perangkat yang didukung, dan fitur tambahan di sekitar pemutaran.",
+    tabs: { android: "Android", windows: "Windows" },
+    bestForLabel: "Cocok untuk",
+    downloadCta: "Unduh {name}",
+    sharedNote: {
+      android: "Tiap edisi punya package ID sendiri, jadi ketiganya bisa dipasang bersamaan. Coba semuanya, lalu simpan yang paling Anda suka.",
+      windows: "Kedua edisi membaca database library yang sama, jadi Anda bisa berganti edisi tanpa memindai ulang.",
+    },
+    android: [
+      {
+        id: "standard",
+        name: "Lunaria",
+        minOs: "Android 8.0+",
+        stack: "com.lunaria.music",
+        look: "Material 3 Expressive. Warnanya mengikuti sampul lagu yang sedang diputar.",
+        bestFor: "HP keluaran baru, kalau Anda ingin semua fitur.",
+        highlights: [
+          "Widget layar utama dan Android Auto",
+          "Editor tag dan sampul yang menulis langsung ke dalam file",
+          "Smart playlist, statistik dengar, dan trek CUE virtual",
+        ],
+        shots: [
+          phoneShot("android-lunaria-now-playing", "Now Playing", "Layar Now Playing Lunaria dengan warna yang mengikuti sampul album, plus tombol lirik, EQ, timer, kecepatan, dan antrean"),
+          phoneShot("android-lunaria-library", "Library", "Library Lunaria di tab Albums, berupa grid sampul album dua kolom"),
+        ],
       },
       {
-        title: "Android Auto & Widget Layar Utama",
-        detail: "Mendukung browsing MediaLibraryService di Android Auto serta widget Jetpack Glance yang tersinkronisasi dengan pemutaran aktif.",
+        id: "eclipse",
+        name: "Lunaria Eclipse",
+        minOs: "Android 7.0+",
+        stack: "com.lunaria.music.eclipse",
+        look: "Kaca gelap di atas hitam, dibuat tanpa Material 3. Geser sampul untuk ganti lagu, tarik ke bawah untuk menutup pemutar.",
+        bestFor: "Earbuds Bluetooth dan headphone LDAC, atau siapa pun yang suka pemutar gelap.",
+        highlights: [
+          "Menyimpan profil EQ untuk tiap perangkat Bluetooth atau kabel, lalu memuatnya saat tersambung",
+          "EQ 10-band dengan kurva frekuensi langsung",
+          "Sampul, lirik, dan antrean dalam satu layar pemutar",
+        ],
+        shots: [
+          phoneShot("android-eclipse-now-playing", "Now Playing", "Pemutar Lunaria Eclipse di atas latar kaca merah gelap dengan tab Artwork, Lyrics, dan Queue"),
+          phoneShot("android-eclipse-library", "Library", "Library Lunaria Eclipse di tab Albums, sampul album di dalam kartu kaca"),
+        ],
       },
       {
-        title: "Tiga Edisi Android & TWS Auto-EQ",
-        detail: "Tersedia dalam tiga edisi: Lunaria (Material 3 Expressive, Android 8.0+), Lunaria Eclipse (Dark Glass murni Compose Foundation tanpa Material 3 dengan Bluetooth LDAC Auto-EQ per perangkat, Android 7.0+), dan Lunaria Classic (XML Views ringan, Android 6.0+).",
+        id: "classic",
+        name: "Lunaria Classic",
+        minOs: "Android 6.0+",
+        stack: "com.lunaria.music.legacy",
+        look: "Tampilan Android native yang sederhana: daftar lagu, tampilan folder, dan pemutar ringkas.",
+        bestFor: "HP Android 6 dan 7, pemutar musik (DAP), dan HP dengan RAM kecil.",
+        highlights: [
+          "Tampilan Android klasik yang tetap cepat di perangkat lambat",
+          "Cache sampul album yang hanya memakai setengah memori (RGB_565)",
+          "Build ARM 32-bit (armeabi-v7a) untuk perangkat lama",
+        ],
+        shots: [
+          phoneShot("android-classic-now-playing", "Now Playing", "Pemutar Lunaria Classic dengan sampul, progress bar datar, dan lima tombol pemutaran"),
+          phoneShot("android-classic-library", "Songs", "Daftar lagu Lunaria Classic dengan label codec serta tab Songs dan Folders"),
+        ],
       },
-    ],
+    ] as EditionGuideItem[],
+    windows: [
+      {
+        id: "standard",
+        name: "Lunaria",
+        minOs: "Windows 10/11",
+        stack: "Rust + Slint",
+        look: "Ruang kerja ringkas: sidebar, daftar lagu, dan panel samping untuk Now Playing, antrean, lirik, dan jalur sinyal.",
+        bestFor: "PC lama atau berdaya rendah, dan siapa pun yang ingin satu program kecil saja.",
+        highlights: [
+          "Aplikasi Rust native dalam satu file .exe",
+          "Renderer software opsional yang tidak memakai memori grafis",
+          "Tombol media, layar kunci, dan kontrol taskbar",
+        ],
+        shots: [
+          desktopShot("windows-lunaria", "Home", "Lunaria untuk Windows: sidebar, daftar lagu Hi-Res dengan smart playlist, dan panel Now Playing di kanan"),
+        ],
+      },
+      {
+        id: "eclipse",
+        name: "Lunaria Eclipse",
+        minOs: "Windows 10/11",
+        stack: "Tauri + React",
+        look: "Beranda gelap yang berpusat pada sampul album, ditata seperti aplikasi streaming.",
+        bestFor: "Anda yang memilih lagu lewat sampul album, dan para streamer.",
+        highlights: [
+          "Lirik tersinkron per kata (Enhanced LRC)",
+          "Overlay stream untuk OBS: kartu, vinyl, bar tipis, atau lirik",
+          "Melepas memori tampilannya selama diam di tray",
+        ],
+        shots: [
+          desktopShot("windows-eclipse", "Home", "Lunaria Eclipse untuk Windows: deretan sampul album, daftar Listen again, dan From your library"),
+        ],
+      },
+    ] as EditionGuideItem[],
   },
   tagline: {
     lines: ["Musik yang sudah Anda miliki", "layak diputar tanpa akun dan tanpa pelacakan."],
   },
   privacy: {
-    sectionLabel: "Privasi",
-    heading: "Tanpa akun, analitik, dan telemetri.",
+    sectionLabel: "Trek 07 · Privasi",
+    heading: "Tanpa akun, analitik, dan telemetri",
     body: "Ketiga edisi Lunaria Android (Standard, Eclipse, dan Classic) tidak mendeklarasikan izin INTERNET dan menghapus ACCESS_NETWORK_STATE secara eksplisit di AndroidManifest.xml. Lunaria Eclipse untuk Windows punya satu fitur online opsional, yaitu mencari sampul album untuk Discord lewat MusicBrainz. Fitur ini mati secara default. Tidak ada SDK analitik, pelapor crash, atau akun login di semua edisi.",
     verifyLabel: "Verifikasi APK rilis mana pun memakai Android Build Tools:",
     verifyCommand: "aapt2 dump permissions Lunaria-v1.1.0-arm64-v8a.apk",
@@ -634,9 +842,17 @@ const id: Copy = {
     ],
   },
   download: {
-    sectionLabel: "Rilis GitHub bertanda tangan",
-    heading: "Unduh Lunaria untuk Android.",
+    sectionLabel: "Kredit & unduhan",
+    heading: "Unduh Lunaria untuk Android",
     lead: "Pilih edisi Android yang sesuai dengan perangkat Anda terlebih dahulu, lalu unduh APK bertanda tangan resmi Dawn Studio yang izin internetnya sudah diperiksa dengan aapt2 serta dilengkapi checksum SHA-256.",
+    creditsLabel: "Kredit rilis",
+    credits: [
+      { term: "Tanda tangan APK", value: "Kunci rilis Dawn Studio" },
+      { term: "Cek izin", value: "aapt2 dump permissions" },
+      { term: "Checksum", value: "SHA-256 di samping tiap file" },
+      { term: "Akun", value: "Tidak perlu" },
+      { term: "Lisensi", value: "GPL-3.0" },
+    ],
     checkLatest: "Periksa rilis terbaru",
     checkingLatest: "Memeriksa GitHub...",
     sourceLive: "Tersinkronisasi dengan GitHub Releases",
@@ -726,14 +942,14 @@ const id: Copy = {
           stackLabel: "Tauri v2 + React 19 + WASAPI",
           buildCmd: "cd desktop-eclipse; npm run build; cd src-tauri; cargo build --release",
           summary:
-            "Antarmuka dark glass dengan siklus hidup tray WebView2 epifemer, sinkronisasi lirik kata demi kata Enhanced LRC, EQ 10-band Bode dengan Auto-EQ per perangkat, dan Discord RPC.",
+            "Aplikasi desktop dark glass yang melepas antarmuka WebView2 saat berada di tray, dengan sinkronisasi lirik kata demi kata Enhanced LRC, EQ 10-band Bode dengan Auto-EQ per perangkat, dan Discord RPC.",
         },
       ] as WindowsEditionCopy[],
     },
   },
   faq: {
-    sectionLabel: "Tanya & jawab",
-    heading: "Detail teknis sebelum Anda memasang.",
+    sectionLabel: "Trek bonus · Tanya & jawab",
+    heading: "Detail teknis sebelum Anda memasang",
     items: [
       {
         question: "Apa perbedaan Lunaria, Lunaria Eclipse, dan Lunaria Classic?",
@@ -782,19 +998,18 @@ const id: Copy = {
     ctaButton: "Unduh Lunaria v1.1.0",
     note: "Dibangun untuk Android (Kotlin, Jetpack Compose, Media3) dan Windows (Rust, Slint, Tauri v2, WASAPI). Dirilis di bawah lisensi GPL-3.0.",
     backToTop: "Kembali ke atas ↑",
+    endLabel: "Akhir sisi B",
     metaSuffix: "Sumber terbuka GPL-3.0",
     columns: {
-      product: "Produk",
+      tracklist: "Daftar trek",
       project: "Proyek",
-      trust: "Privasi & lisensi",
     },
     links: {
       github: "Repositori GitHub",
       releases: "Rilis",
-      privacy: "Kebijakan Privasi",
-      privacyChecks: "Cek Privasi",
+      privacy: "Kebijakan privasi",
       license: "Lisensi GPL-3.0",
-      issues: "Laporkan Masalah",
+      issues: "Laporkan masalah",
     },
   },
   privacyPage: {

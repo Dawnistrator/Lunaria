@@ -30,6 +30,8 @@ export interface FooterLink {
   label: string
   href?: string
   external?: boolean
+  /** Optional track number shown before the label, like "01". */
+  number?: string
 }
 
 export interface FooterColumn {
@@ -70,7 +72,7 @@ export interface HalftoneWordmarkFooterProps {
   fontWeight?: number
   /** Face for the small type. */
   monoFamily?: string
-  /** Root height. A definite length, never a percentage. */
+  /** Minimum root height. The footer grows past it when the links need more room. */
   height?: string
   /** Extra root class names. */
   className?: string
@@ -144,48 +146,70 @@ export function hwfFitSize(measured: number, width: number): number {
 }
 // #endregion
 
+// Links sit in the page's sans face at body size, in sentence case, so the back cover reads like
+// the rest of the booklet. Only the column headings keep the mono catalog style. The bottom
+// padding reserves room for the cropped wordmark, which sets roughly a quarter of the width tall.
 const HWF_CSS = `
 .hwf-root {
   position: relative; width: 100%; overflow: hidden; isolation: isolate;
+  padding-bottom: calc(24vw + 16px);
   background: var(--hwf-bg); color: var(--hwf-ink); -webkit-font-smoothing: antialiased;
 }
 .hwf-root canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; max-width: none; }
-.hwf-top {
-  position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(0, 1fr));
-  gap: 24px; max-width: 72rem; margin-inline: auto; padding: clamp(24px, 3.4vw, 40px) clamp(16px, 3vw, 24px) 0;
-  font-family: var(--hwf-mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; line-height: 1.75;
+.hwf-top, .hwf-rule {
+  position: relative; z-index: 1; max-width: 77.5rem; margin-inline: auto; padding-inline: 1rem;
+  font-family: var(--font-geist), system-ui, sans-serif; font-size: .9375rem; line-height: 1.4;
 }
-.hwf-brand strong { display: block; font-weight: 500; }
-.hwf-brand span { opacity: .72; }
-.hwf-col h3 { margin: 0 0 6px; font: inherit; opacity: .68; font-weight: 500; }
+.hwf-top {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 32px; row-gap: 24px; padding-top: clamp(32px, 4vw, 48px);
+}
+.hwf-brand strong {
+  display: block; font-family: var(--font-newsreader), Georgia, serif; font-size: 1.5rem; line-height: 1.2; font-weight: 500;
+}
+.hwf-brand > span {
+  display: block; margin-top: 8px;
+  font-family: var(--hwf-mono); font-size: .8125rem; line-height: 1.6; color: var(--text-muted);
+}
+.hwf-nowrap { white-space: nowrap; }
+.hwf-col h3 {
+  margin: 0 0 8px; font-family: var(--hwf-mono); font-size: .75rem; line-height: 1.5; font-weight: 400;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted);
+}
 .hwf-col ul { list-style: none; margin: 0; padding: 0; }
 .hwf-col a, .hwf-up {
-  display: inline-block; padding-block: 3px;
-  color: inherit; text-decoration: none; opacity: .88; background: none; border: 0;
-  font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0;
+  color: inherit; text-decoration: none; background: none; border: 0; font: inherit; cursor: pointer;
+}
+.hwf-num { font-family: var(--hwf-mono); font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.hwf-label {
   background-image: linear-gradient(currentColor, currentColor); background-size: 0% 1px;
-  background-repeat: no-repeat; background-position: 0 100%; transition: opacity .25s ease, background-size .35s cubic-bezier(.2,.7,.1,1);
+  background-repeat: no-repeat; background-position: 0 100%;
+  transition: background-size .35s cubic-bezier(.22,1,.36,1);
 }
-.hwf-up { padding-inline: 0; }
-.hwf-col a:hover, .hwf-up:hover { opacity: 1; background-size: 100% 1px; }
-.hwf-col a:focus-visible, .hwf-up:focus-visible { outline: 1px solid currentColor; outline-offset: 3px; opacity: 1; }
-.hwf-rule {
-  position: relative; z-index: 1; display: flex; justify-content: flex-end; align-items: center; gap: 16px;
-  max-width: 72rem; margin-inline: auto; padding: 0 clamp(16px, 3vw, 24px);
-  margin-top: clamp(18px, 2.6vw, 30px);
-  font-family: var(--hwf-mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
-}
+.hwf-col a:hover .hwf-label, .hwf-up:hover .hwf-label { background-size: 100% 1px; }
+.hwf-col a:focus-visible, .hwf-up:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 3px; }
+.hwf-rule { margin-top: clamp(24px, 3vw, 32px); }
 .hwf-rule-inner {
-  width: 100%; display: flex; justify-content: flex-end; align-items: center; padding-top: 12px;
+  display: flex; justify-content: flex-end; align-items: center; padding-top: 8px;
   border-top: 1px solid color-mix(in srgb, var(--hwf-ink) 16%, transparent);
 }
 .hwf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (pointer: coarse) {
+  .hwf-col a, .hwf-up { min-height: 44px; }
+}
+@media (min-width: 640px) {
+  .hwf-top, .hwf-rule { padding-inline: 1.5rem; }
+}
+@media (min-width: 1024px) {
+  .hwf-top, .hwf-rule { padding-inline: 2rem; }
+}
 @media (max-width: 720px) {
-  .hwf-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 18px; }
+  .hwf-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .hwf-brand { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hwf-col a, .hwf-up { transition: none; }
+  .hwf-label { transition: none; }
 }
 `
 
@@ -470,7 +494,7 @@ export function HalftoneWordmarkFooter({
       className={"hwf-root w-full " + className}
       style={
         {
-          height,
+          minHeight: height,
           "--hwf-bg": colors.background,
           "--hwf-ink": colors.ink,
           "--hwf-mono": monoFamily,
@@ -483,7 +507,15 @@ export function HalftoneWordmarkFooter({
       <div className="hwf-top">
         <div className="hwf-brand">
           <strong>{label}</strong>
-          <span>{meta}</span>
+          {/* Each " · " part stays on one line, so tags like win-v1.1.0 never break at the hyphen. */}
+          <span>
+            {meta.split(" · ").map((part, idx) => (
+              <React.Fragment key={part}>
+                {idx > 0 ? " · " : null}
+                <span className="hwf-nowrap">{part}</span>
+              </React.Fragment>
+            ))}
+          </span>
         </div>
         {columns.map((col) => (
           <nav className="hwf-col" key={col.title} aria-label={col.title}>
@@ -493,16 +525,26 @@ export function HalftoneWordmarkFooter({
                 const href = l.href || "#"
                 const isExternal = l.external || /^https?:\/\//i.test(href)
                 const isInternalRoute = href.startsWith("/")
+                const content = (
+                  <>
+                    {l.number ? (
+                      <span className="hwf-num" aria-hidden="true">
+                        {l.number}
+                      </span>
+                    ) : null}
+                    <span className="hwf-label">{l.label}</span>
+                  </>
+                )
                 return (
                   <li key={l.label}>
                     {isExternal ? (
                       <a href={href} target="_blank" rel="noopener noreferrer">
-                        {l.label}
+                        {content}
                       </a>
                     ) : isInternalRoute ? (
-                      <Link href={href}>{l.label}</Link>
+                      <Link href={href}>{content}</Link>
                     ) : (
-                      <a href={href}>{l.label}</a>
+                      <a href={href}>{content}</a>
                     )}
                   </li>
                 )
@@ -515,7 +557,7 @@ export function HalftoneWordmarkFooter({
         <div className="hwf-rule-inner">
           {backToTop ? (
             <button type="button" className="hwf-up" onClick={toTop}>
-              {backToTopLabel}
+              <span className="hwf-label">{backToTopLabel}</span>
             </button>
           ) : null}
         </div>

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Copy, ShieldCheck } from "@phosphor-icons/react";
+import { Check, Copy, ShieldCheck } from "@phosphor-icons/react";
 import { useAppPreferences } from "@/components/Providers";
 
 interface PrivacyProofProps {
@@ -47,31 +47,30 @@ export function PrivacyProof({ latestTag = "v1.1.0" }: PrivacyProofProps) {
         : "";
 
   return (
-    <section
-      id="privacy"
-      className="px-4 py-12 sm:px-6 md:py-20 lg:py-24"
-      style={{ borderTop: "1px solid var(--hairline)" }}
-    >
-      <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-12 md:items-start lg:gap-10">
+    <section id="privacy" className="rule-top">
+      <div className="wrap grid gap-x-16 gap-y-10 py-14 md:grid-cols-12 md:items-start md:py-20">
         <div className="min-w-0 md:col-span-7">
-          <p className="body-5 text-[var(--accent)]">{copy.privacy.sectionLabel}</p>
-          <h2 className="heading-3 mt-2 max-w-[680px] text-[var(--text-primary)]">
+          <p className="kicker">{copy.privacy.sectionLabel}</p>
+          <h2 className="heading-2 mt-4 max-w-[16em] text-[var(--text-primary)]">
             {copy.privacy.heading}
           </h2>
-          <p className="body-3 mt-4 max-w-[640px] text-[var(--text-secondary)]">
+          <p className="lead mt-5 max-w-[40em] text-[var(--text-secondary)]">
             {copy.privacy.body}
           </p>
 
-          <div className="mt-6">
+          <div className="mt-8">
             <p className="body-5 text-[var(--text-primary)]">{copy.privacy.verifyLabel}</p>
-            <div className="lunaria-raised mt-3 flex flex-col gap-3 rounded-2xl p-3 lg:flex-row lg:items-center lg:justify-between">
-              <code className="caption-2 mono-tabular min-w-0 flex-1 break-words [overflow-wrap:anywhere] px-2 py-1 text-[var(--text-primary)]">
+            <div className="ink-card mt-3 flex flex-col gap-3 p-3 lg:flex-row lg:items-center lg:justify-between">
+              <code className="mono-tabular min-w-0 flex-1 px-2 py-1 text-sm break-words [overflow-wrap:anywhere] text-[var(--text-primary)]">
+                <span aria-hidden="true" className="mr-2 text-[var(--text-muted)]">
+                  $
+                </span>
                 {verifyCommand}
               </code>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="btn-secondary button-sm inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 lg:w-auto"
+                className="btn-secondary button-sm inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 px-4 py-2 lg:w-auto"
               >
                 {copyStatus === "copied" ? (
                   <Check size={16} aria-hidden="true" className="text-[var(--accent)]" />
@@ -95,34 +94,35 @@ export function PrivacyProof({ latestTag = "v1.1.0" }: PrivacyProofProps) {
           <div className="mt-6">
             <Link
               href="/privacy"
-              className="button-sm inline-flex min-h-11 items-center gap-2 text-[var(--accent)] no-underline hover:underline"
+              className="button-sm inline-flex min-h-11 items-center text-[var(--accent)] underline decoration-2 underline-offset-4 hover:decoration-[3px]"
             >
-              <span>{copy.privacy.policyLink}</span>
-              <ArrowRight size={16} aria-hidden="true" />
+              {copy.privacy.policyLink}
             </Link>
           </div>
         </div>
 
-        <aside className="lunaria-card min-w-0 rounded-2xl p-4 sm:p-6 md:col-span-5">
+        <aside className="ink-card min-w-0 p-5 sm:p-6 md:col-span-5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <ShieldCheck size={20} aria-hidden="true" className="shrink-0 text-[var(--accent)]" />
-            <h3 className="title-3 min-w-0 break-words text-[var(--text-primary)]">
+            <ShieldCheck size={22} aria-hidden="true" className="shrink-0 text-[var(--accent)]" />
+            <h3 className="heading-5 min-w-0 text-[var(--text-primary)]">
               {copy.privacy.checklistTitle}
             </h3>
           </div>
 
-          <ul className="mt-5 space-y-3">
+          <ul className="mt-4" style={{ borderTop: "2px solid var(--ink)" }}>
             {copy.privacy.checklist.map((item) => (
               <li
                 key={item}
-                className="body-5 flex items-start gap-2.5 rounded-xl p-3 text-[var(--text-secondary)] lunaria-raised"
+                className="flex items-start gap-2.5 py-3 text-[var(--text-secondary)]"
+                style={{ borderBottom: "1px solid var(--hairline-strong)" }}
               >
                 <Check
                   size={16}
+                  weight="bold"
                   aria-hidden="true"
                   className="mt-0.5 shrink-0 text-[var(--accent)]"
                 />
-                <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-xs leading-relaxed sm:text-sm">
+                <span className="mono-tabular min-w-0 flex-1 text-[0.8125rem] leading-relaxed break-words [overflow-wrap:anywhere]">
                   {item}
                 </span>
               </li>

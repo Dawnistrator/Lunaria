@@ -13,6 +13,7 @@ import {
 } from "@phosphor-icons/react";
 import { LunariaMark } from "@/components/LunariaMark";
 import { useAppPreferences } from "@/components/Providers";
+import { CHOOSE_EDITION_EVENT, type ChooseEditionDetail } from "@/lib/editionEvents";
 import {
   GITHUB_RELEASES_URL,
   type AndroidEditionId,
@@ -125,6 +126,20 @@ export function DownloadCenter({
     setCopyStatus("idle");
     setBuildCmdCopyStatus("idle");
   };
+
+  // The edition guide above sends the visitor's pick here before scrolling to this section.
+  useEffect(() => {
+    const onChoose = (event: Event) => {
+      const { platform, id } = (event as CustomEvent<ChooseEditionDetail>).detail;
+      if (platform === "android") {
+        handleSelectEdition(id as AndroidEditionId);
+      } else if (id !== "classic") {
+        handleSelectWinEdition(id);
+      }
+    };
+    window.addEventListener(CHOOSE_EDITION_EVENT, onChoose);
+    return () => window.removeEventListener(CHOOSE_EDITION_EVENT, onChoose);
+  });
 
   const handleRefreshRelease = async () => {
     setIsLoading(true);
@@ -332,47 +347,61 @@ export function DownloadCenter({
         : "";
 
   return (
-    <section
-      id="download"
-      className="px-4 py-12 sm:px-6 md:py-20 lg:py-24"
-      style={{ borderTop: "1px solid var(--hairline)" }}
-    >
-      <div className="mx-auto max-w-6xl">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <div className="min-w-0 max-w-[680px]">
-            <p className="body-5 text-[var(--accent)]">{copy.download.sectionLabel}</p>
-            <h2 className="heading-3 mt-2 text-[var(--text-primary)]">
+    <section id="download" className="rule-top">
+      <div className="wrap py-14 md:py-20">
+        <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end">
+          <div className="min-w-0">
+            <p className="kicker">{copy.download.sectionLabel}</p>
+            <h2 className="heading-2 mt-4 text-[var(--text-primary)]">
               {copy.download.heading}
             </h2>
-            <p className="body-3 mt-4 text-[var(--text-secondary)]">
+            <p className="lead mt-5 max-w-[40em] text-[var(--text-secondary)]">
               {copy.download.lead}
             </p>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <span className="caption-2 mono-tabular text-[var(--text-muted)]">
+                {source === "github"
+                  ? copy.download.sourceLive
+                  : copy.download.sourceFallback}
+              </span>
+              <button
+                type="button"
+                onClick={handleRefreshRelease}
+                disabled={isLoading}
+                className="btn-secondary button-sm inline-flex min-h-11 items-center gap-2 px-4 py-2"
+              >
+                <ArrowsClockwise size={16} aria-hidden="true" />
+                <span>
+                  {isLoading ? copy.download.checkingLatest : copy.download.checkLatest}
+                </span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="caption-2 text-[var(--text-muted)]">
-              {source === "github"
-                ? copy.download.sourceLive
-                : copy.download.sourceFallback}
-            </span>
-            <button
-              type="button"
-              onClick={handleRefreshRelease}
-              disabled={isLoading}
-              className="btn-secondary button-sm inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2"
-            >
-              <ArrowsClockwise size={16} aria-hidden="true" />
-              <span>
-                {isLoading ? copy.download.checkingLatest : copy.download.checkLatest}
-              </span>
-            </button>
+          {/* Release credits, set like the credits page of a booklet. */}
+          <div className="min-w-0">
+            <h3 className="kicker">{copy.download.creditsLabel}</h3>
+            <dl className="mt-3" style={{ borderTop: "2px solid var(--ink)" }}>
+              {copy.download.credits.map((credit) => (
+                <div
+                  key={credit.term}
+                  className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-3"
+                  style={{ borderBottom: "1px solid var(--hairline-strong)" }}
+                >
+                  <dt className="mono-tabular text-sm text-[var(--text-muted)]">{credit.term}</dt>
+                  <span aria-hidden="true" className="lead-dots" />
+                  <dd className="body-6 text-[var(--text-primary)]">{credit.value}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </div>
 
         {errorMessage && (
           <div
             role="status"
-            className="lunaria-raised mt-6 flex items-center gap-2.5 rounded-2xl p-4 text-[var(--text-secondary)]"
+            className="lunaria-raised mt-6 flex items-center gap-2.5 p-4 text-[var(--text-secondary)]"
           >
             <WarningCircle
               size={18}
@@ -383,7 +412,18 @@ export function DownloadCenter({
           </div>
         )}
 
-        <div className="lunaria-card mt-8 rounded-2xl p-4 sm:p-6" aria-busy={isLoading}>
+        <div className="relative mt-10 sm:mt-36">
+          <img
+            src="/mascot/lunaria-melambai.svg"
+            alt=""
+            aria-hidden="true"
+            width={1139}
+            height={1248}
+            loading="lazy"
+            decoding="async"
+            className="mascot-sticker pointer-events-none absolute right-6 bottom-full z-[2] -mb-7 hidden h-auto w-32 select-none sm:block lg:right-10 lg:w-36"
+          />
+        <div className="ink-card relative p-4 sm:p-6" aria-busy={isLoading}>
           {/* Step 1: Android Edition Picker */}
           <div>
             <p className="body-5 text-[var(--text-muted)]">{copy.download.editionsLabel}</p>
@@ -409,15 +449,7 @@ export function DownloadCenter({
                     tabIndex={selected ? 0 : -1}
                     onClick={() => handleSelectEdition(edition.id)}
                     onKeyDown={(e) => handleEditionKeyDown(e, idx)}
-                    className="flex min-w-0 flex-col justify-between rounded-xl p-4 text-left transition-colors duration-200"
-                    style={{
-                      backgroundColor: selected
-                        ? "var(--surface-raised)"
-                        : "var(--surface)",
-                      border: selected
-                        ? "1px solid var(--accent)"
-                        : "1px solid var(--ui-border)",
-                    }}
+                    className="pick flex min-w-0 flex-col justify-between p-4 text-left"
                   >
                     <div>
                       <div className="flex items-start gap-3">
@@ -445,7 +477,7 @@ export function DownloadCenter({
                       </p>
                     </div>
 
-                    <div className="caption-4 mono-tabular mt-3 truncate text-[var(--text-muted)]">
+                    <div className="caption-4 mono-tabular mt-3 [overflow-wrap:anywhere] text-[var(--text-muted)]">
                       {edition.iconColorLabel} · {edition.packageId}
                     </div>
                   </button>
@@ -475,13 +507,13 @@ export function DownloadCenter({
                   {["arm64", "univ", "arm32"].map((slot) => (
                     <div
                       key={slot}
-                      className="h-12 rounded-xl opacity-60 lunaria-raised"
+                      className="h-12 opacity-60 lunaria-raised"
                     />
                   ))}
                 </div>
               </div>
             ) : editionAssets.length === 0 ? (
-              <div className="lunaria-raised rounded-xl p-4 sm:p-6">
+              <div className="lunaria-raised p-4 sm:p-6">
                 <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
                   <div className="min-w-0 max-w-[680px]">
                     <div className="flex items-center gap-3">
@@ -508,7 +540,7 @@ export function DownloadCenter({
                         {copy.download.buildLocallyLabel}
                       </div>
                       <div
-                        className="mt-1.5 flex flex-col gap-2 rounded-lg p-2.5 sm:flex-row sm:items-center sm:justify-between"
+                        className="mt-1.5 flex flex-col gap-2 p-2.5 sm:flex-row sm:items-center sm:justify-between"
                         style={{
                           backgroundColor: "var(--surface)",
                           border: "1px solid var(--hairline)",
@@ -527,7 +559,7 @@ export function DownloadCenter({
                         <button
                           type="button"
                           onClick={handleCopyBuildCmd}
-                          className="btn-secondary caption-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 sm:w-auto"
+                          className="btn-secondary caption-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 px-3 py-1.5 sm:w-auto"
                         >
                           {buildCmdCopyStatus === "copied" ? (
                             <Check
@@ -558,7 +590,7 @@ export function DownloadCenter({
                       href={release.htmlUrl || GITHUB_RELEASES_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-center no-underline sm:w-auto"
+                      className="btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 py-2 text-center no-underline sm:w-auto"
                     >
                       <span>{copy.download.viewAllReleases}</span>
                       <ArrowUpRight size={16} aria-hidden="true" />
@@ -600,16 +632,7 @@ export function DownloadCenter({
                           setCopyStatus("idle");
                         }}
                         onKeyDown={(e) => handleAbiKeyDown(e, idx)}
-                        className="flex min-h-12 min-w-0 flex-col items-start justify-center rounded-xl px-3.5 py-2.5 text-left transition-colors duration-200"
-                        style={{
-                          backgroundColor: selected
-                            ? "var(--accent-fill)"
-                            : "var(--surface-raised)",
-                          color: selected ? "var(--on-accent)" : "var(--text-primary)",
-                          border: selected
-                            ? "1px solid var(--accent-fill)"
-                            : "1px solid var(--ui-border)",
-                        }}
+                        className="pick pick-solid flex min-h-12 min-w-0 flex-col items-start justify-center px-3.5 py-2.5 text-left"
                       >
                         <div className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
                           <span className="button-sm mono-tabular whitespace-nowrap">
@@ -617,12 +640,10 @@ export function DownloadCenter({
                           </span>
                           {asset.recommended && (
                             <span
-                              className="caption-4 whitespace-nowrap rounded-md px-1.5 py-0.5"
+                              className="caption-4 whitespace-nowrap px-1.5 py-0.5"
                               style={{
-                                backgroundColor: selected
-                                  ? "rgba(245, 250, 252, 0.16)"
-                                  : "var(--surface)",
-                                color: selected ? "var(--on-accent)" : "var(--accent)",
+                                border: "1px solid currentColor",
+                                color: selected ? "inherit" : "var(--accent)",
                               }}
                             >
                               {copy.download.recommendedBadge}
@@ -632,9 +653,8 @@ export function DownloadCenter({
                         <span
                           className="caption-4 mono-tabular mt-1"
                           style={{
-                            color: selected
-                              ? "rgba(245, 250, 252, 0.85)"
-                              : "var(--text-muted)",
+                            color: selected ? "inherit" : "var(--text-muted)",
+                            opacity: selected ? 0.85 : 1,
                           }}
                         >
                           {asset.sizeFormatted}
@@ -674,7 +694,7 @@ export function DownloadCenter({
                           <div className="caption-4 text-[var(--text-muted)]">
                             {copy.download.fileNameLabel}
                           </div>
-                          <div className="body-5 mono-tabular mt-1 break-all text-[var(--text-primary)]">
+                          <div className="body-5 mono-tabular mt-1 [overflow-wrap:anywhere] text-[var(--text-primary)]">
                             {selectedAsset.fileName}
                           </div>
                         </div>
@@ -689,21 +709,17 @@ export function DownloadCenter({
                           <div className="caption-4 text-[var(--text-muted)]">
                             {copy.download.shaLabel}
                           </div>
-                          <div className="lunaria-raised mt-1.5 flex flex-col gap-2 rounded-xl p-2.5 sm:flex-row sm:items-center sm:justify-between">
-                            <div
-                              tabIndex={0}
-                              role="region"
-                              aria-label={copy.download.shaLabel}
-                              className="min-w-0 flex-1 overflow-x-auto rounded-lg px-1.5 py-1"
-                            >
-                              <code className="caption-4 mono-tabular whitespace-nowrap [overflow-wrap:normal] text-[var(--text-secondary)]">
+                          <div className="lunaria-raised mt-1.5 flex flex-col gap-2 p-2.5 sm:flex-row sm:items-center sm:justify-between">
+                            {/* Digests wrap instead of scrolling, so all 64 characters stay visible for comparison. */}
+                            <div className="min-w-0 flex-1 px-1.5 py-1">
+                              <code className="caption-4 mono-tabular break-all text-[var(--text-secondary)]">
                                 {selectedAsset.sha256}
                               </code>
                             </div>
                             <button
                               type="button"
                               onClick={handleCopySha}
-                              className="btn-secondary caption-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 sm:w-auto"
+                              className="btn-secondary caption-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 px-3 py-1.5 sm:w-auto"
                             >
                               {copyStatus === "copied" ? (
                                 <Check
@@ -735,7 +751,7 @@ export function DownloadCenter({
                         href={selectedAsset.downloadUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="btn-primary button-md inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-center no-underline sm:w-auto"
+                        className="btn-primary button-md inline-flex min-h-12 w-full items-center justify-center gap-2 px-5 py-3 text-center no-underline sm:w-auto"
                       >
                         <DownloadSimple size={18} aria-hidden="true" />
                         <span>
@@ -747,7 +763,7 @@ export function DownloadCenter({
                         href={release.htmlUrl || GITHUB_RELEASES_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-center no-underline sm:w-auto"
+                        className="btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 py-2 text-center no-underline sm:w-auto"
                       >
                         <span>{copy.download.viewAllReleases}</span>
                         <ArrowUpRight size={16} aria-hidden="true" />
@@ -760,12 +776,14 @@ export function DownloadCenter({
           </div>
         </div>
 
+        </div>
+
         {/* Lunaria Desktop for Windows x64 */}
-        <div className="lunaria-card mt-6 rounded-2xl p-4 sm:p-6">
+        <div id="download-windows" className="ink-card mt-6 p-4 sm:p-6">
           <div className="min-w-0 max-w-[680px]">
             <div className="flex flex-wrap items-center gap-2.5">
               <Monitor size={18} aria-hidden="true" className="text-[var(--accent)]" />
-              <span className="caption-4 mono-tabular rounded-lg px-2.5 py-1 text-[var(--text-secondary)] lunaria-raised">
+              <span className="caption-4 mono-tabular px-2.5 py-1 text-[var(--text-secondary)] lunaria-raised">
                 {copy.download.windows.badge}
               </span>
               {windowsRelease && (
@@ -808,15 +826,7 @@ export function DownloadCenter({
                     tabIndex={selected ? 0 : -1}
                     onClick={() => handleSelectWinEdition(edition.id)}
                     onKeyDown={(e) => handleWinEditionKeyDown(e, idx)}
-                    className="flex min-w-0 flex-col justify-between rounded-xl p-4 text-left transition-colors duration-200"
-                    style={{
-                      backgroundColor: selected
-                        ? "var(--surface-raised)"
-                        : "var(--surface)",
-                      border: selected
-                        ? "1px solid var(--accent)"
-                        : "1px solid var(--ui-border)",
-                    }}
+                    className="pick flex min-w-0 flex-col justify-between p-4 text-left"
                   >
                     <div>
                       <div className="flex items-start gap-3">
@@ -844,7 +854,7 @@ export function DownloadCenter({
                       </p>
                     </div>
 
-                    <div className="caption-4 mono-tabular mt-3 truncate text-[var(--text-muted)]">
+                    <div className="caption-4 mono-tabular mt-3 [overflow-wrap:anywhere] text-[var(--text-muted)]">
                       {edition.iconColorLabel} · {edition.stackLabel}
                     </div>
                   </button>
@@ -885,8 +895,8 @@ export function DownloadCenter({
                         rel="noopener noreferrer"
                         className={
                           asset.kind === "installer"
-                            ? "btn-primary button-md inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-center no-underline sm:w-auto"
-                            : "btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-center no-underline sm:w-auto"
+                            ? "btn-primary button-md inline-flex min-h-12 w-full items-center justify-center gap-2 px-5 py-3 text-center no-underline sm:w-auto"
+                            : "btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 py-2 text-center no-underline sm:w-auto"
                         }
                       >
                         <DownloadSimple size={17} aria-hidden="true" />
@@ -903,7 +913,7 @@ export function DownloadCenter({
                       href={windowsRelease.htmlUrl || GITHUB_RELEASES_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-center no-underline sm:w-auto"
+                      className="btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 py-2 text-center no-underline sm:w-auto"
                     >
                       <span>{copy.download.windows.buildFromSourceCta}</span>
                       <ArrowUpRight size={16} aria-hidden="true" />
@@ -925,27 +935,20 @@ export function DownloadCenter({
                         return (
                           <div
                             key={`${asset.fileName}-sha`}
-                            className="lunaria-raised flex flex-col gap-2 rounded-xl p-2.5 sm:flex-row sm:items-center sm:justify-between"
+                            className="lunaria-raised flex flex-col gap-2 p-2.5 sm:flex-row sm:items-center sm:justify-between"
                           >
                             <div className="min-w-0 flex-1 px-1.5 py-0.5">
-                              <div className="caption-4 truncate text-[var(--text-muted)]">
+                              <div className="caption-4 [overflow-wrap:anywhere] text-[var(--text-muted)]">
                                 {asset.fileName}
                               </div>
-                              <div
-                                tabIndex={0}
-                                role="region"
-                                aria-label={`${asset.fileName} ${copy.download.shaLabel}`}
-                                className="mt-0.5 overflow-x-auto"
-                              >
-                                <code className="caption-4 mono-tabular whitespace-nowrap text-[var(--text-secondary)]">
-                                  {asset.sha256}
-                                </code>
-                              </div>
+                              <code className="caption-4 mono-tabular mt-0.5 block break-all text-[var(--text-secondary)]">
+                                {asset.sha256}
+                              </code>
                             </div>
                             <button
                               type="button"
                               onClick={() => handleCopyWinSha(asset.fileName, asset.sha256)}
-                              className="btn-secondary caption-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 sm:w-auto"
+                              className="btn-secondary caption-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 px-3 py-1.5 sm:w-auto"
                             >
                               {isCopied ? (
                                 <Check
@@ -974,7 +977,7 @@ export function DownloadCenter({
                 )}
               </div>
             ) : (
-              <div className="lunaria-raised rounded-xl p-4 sm:p-6">
+              <div className="lunaria-raised p-4 sm:p-6">
                 <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
                   <div className="min-w-0 max-w-[680px]">
                     <div className="flex items-center gap-3">
@@ -1001,7 +1004,7 @@ export function DownloadCenter({
                         {copy.download.buildLocallyLabel}
                       </div>
                       <div
-                        className="mt-1.5 flex flex-col gap-2 rounded-lg p-2.5 sm:flex-row sm:items-center sm:justify-between"
+                        className="mt-1.5 flex flex-col gap-2 p-2.5 sm:flex-row sm:items-center sm:justify-between"
                         style={{
                           backgroundColor: "var(--surface)",
                           border: "1px solid var(--hairline)",
@@ -1020,7 +1023,7 @@ export function DownloadCenter({
                         <button
                           type="button"
                           onClick={handleCopyWinBuildCmd}
-                          className="btn-secondary caption-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 sm:w-auto"
+                          className="btn-secondary caption-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 px-3 py-1.5 sm:w-auto"
                         >
                           {winBuildCopyStatus === "copied" ? (
                             <Check
@@ -1051,7 +1054,7 @@ export function DownloadCenter({
                       href={windowsRelease?.htmlUrl || GITHUB_RELEASES_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-center no-underline sm:w-auto"
+                      className="btn-secondary button-sm inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 py-2 text-center no-underline sm:w-auto"
                     >
                       <span>{copy.download.windows.buildFromSourceCta}</span>
                       <ArrowUpRight size={16} aria-hidden="true" />

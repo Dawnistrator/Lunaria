@@ -16,13 +16,13 @@ export function NotFoundContent() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex flex-1 items-center px-4 py-12 sm:px-6 md:py-16"
+        className="flex flex-1 items-center py-12 md:py-16"
       >
-        <div className="mx-auto w-full max-w-xl">
-          <p className="caption-2 mono-tabular text-[var(--accent)]">
+        <div className="wrap max-w-[40rem]">
+          <p className="kicker">
             {copy.notFound.code}
           </p>
-          <h1 className="heading-2 mt-2 text-[var(--text-primary)]">
+          <h1 className="heading-1 mt-3 text-[var(--text-primary)]">
             {copy.notFound.title}
           </h1>
           <p className="body-3 mt-4 text-[var(--text-secondary)]">
@@ -31,7 +31,7 @@ export function NotFoundContent() {
           <div className="mt-8">
             <Link
               href="/"
-              className="btn-primary button-md inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-center no-underline sm:w-auto"
+              className="btn-primary button-md inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 py-3 text-center no-underline sm:w-auto"
             >
               <ArrowLeft size={18} aria-hidden="true" />
               <span>{copy.notFound.backHome}</span>

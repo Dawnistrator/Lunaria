@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { CheckCircle, Cpu, Disc, Sliders, SpeakerHigh } from "@phosphor-icons/react";
 import { useAppPreferences } from "@/components/Providers";
+import type { SignalStage } from "@/lib/i18n";
 
 type SignalMode = "dsp" | "purist";
 const SIGNAL_MODES: readonly SignalMode[] = ["dsp", "purist"];
@@ -10,16 +10,10 @@ const SIGNAL_MODES: readonly SignalMode[] = ["dsp", "purist"];
 export function SignalPathExplorer() {
   const { copy } = useAppPreferences();
   const [mode, setMode] = useState<SignalMode>("dsp");
-  const [activeIndex, setActiveIndex] = useState(2);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const currentMode = copy.signal.modes[mode];
-  const currentStage = currentMode.stages[activeIndex] ?? currentMode.stages[0];
-
-  const handleModeChange = (nextMode: SignalMode) => {
-    setMode(nextMode);
-    setActiveIndex(2);
-  };
+  const [source, decoder, processor, output] = currentMode.stages;
 
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
     let nextIdx: number | null = null;
@@ -34,140 +28,180 @@ export function SignalPathExplorer() {
     }
     if (nextIdx === null) return;
     event.preventDefault();
-    const nextMode = SIGNAL_MODES[nextIdx];
-    handleModeChange(nextMode);
+    setMode(SIGNAL_MODES[nextIdx]);
     tabRefs.current[nextIdx]?.focus();
   };
 
-  const icons = [Disc, Cpu, Sliders, SpeakerHigh];
-
   return (
-    <section
-      id="signal-path"
-      className="px-4 py-12 sm:px-6 md:py-20 lg:py-24"
-      style={{ borderTop: "1px solid var(--hairline)" }}
-    >
-      <div className="mx-auto max-w-6xl">
-        <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
-          <div className="min-w-0 lg:col-span-7">
-            <p className="body-5 text-[var(--accent)]">{copy.signal.sectionLabel}</p>
-            <h2 className="heading-3 mt-2 max-w-[680px] text-[var(--text-primary)]">
-              {copy.signal.heading}
-            </h2>
-            <p className="body-3 mt-4 max-w-[640px] text-[var(--text-secondary)]">
-              {copy.signal.lead}
-            </p>
-          </div>
+    <section id="signal-path" className="rule-top">
+      <div className="wrap py-14 md:py-20">
+        <p className="kicker">{copy.signal.sectionLabel}</p>
+        <h2 className="heading-2 mt-4 max-w-[18em] text-[var(--text-primary)]">
+          {copy.signal.heading}
+        </h2>
+        <p className="lead mt-5 max-w-[46em] text-[var(--text-secondary)]">{copy.signal.lead}</p>
 
-          <div className="flex min-w-0 lg:col-span-5 lg:justify-end">
-            <div
-              role="tablist"
-              aria-label={copy.signal.sectionLabel}
-              className="inline-flex w-full max-w-full flex-wrap rounded-2xl p-1 sm:w-auto sm:max-w-md"
-              style={{
-                backgroundColor: "var(--surface)",
-                border: "1px solid var(--ui-border)",
-              }}
-            >
-              {SIGNAL_MODES.map((item, idx) => {
-                const selected = mode === item;
-                return (
-                  <button
-                    key={item}
-                    ref={(el) => {
-                      tabRefs.current[idx] = el;
-                    }}
-                    id={`signal-tab-${item}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    aria-controls="signal-panel"
-                    tabIndex={selected ? 0 : -1}
-                    onClick={() => handleModeChange(item)}
-                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                    className="button-sm min-h-11 min-w-0 flex-1 rounded-xl px-3 py-2 text-center leading-snug transition-colors duration-200 sm:flex-none sm:px-4"
-                    style={{
-                      backgroundColor: selected ? "var(--accent-fill)" : "transparent",
-                      color: selected ? "var(--on-accent)" : "var(--text-secondary)",
-                    }}
-                  >
-                    {copy.signal.modes[item].tabLabel}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        <div id="signal-panel" role="tabpanel" aria-labelledby={`signal-tab-${mode}`}>
-          <p className="body-5 mt-6 text-[var(--text-muted)]">{currentMode.summary}</p>
-
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {currentMode.stages.map((stage, idx) => {
-              const Icon = icons[idx] ?? Cpu;
-              const selected = idx === activeIndex;
+        <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div
+            role="tablist"
+            aria-label={copy.signal.modeLabel}
+            className="inline-flex flex-wrap rounded-full p-1"
+            style={{ border: "2px solid var(--ink)" }}
+          >
+            {SIGNAL_MODES.map((item, idx) => {
+              const selected = mode === item;
               return (
                 <button
-                  key={stage.id}
+                  key={item}
+                  ref={(el) => {
+                    tabRefs.current[idx] = el;
+                  }}
+                  id={`signal-tab-${item}`}
                   type="button"
-                  onClick={() => setActiveIndex(idx)}
-                  aria-pressed={selected}
-                  className="flex min-h-[104px] w-full min-w-0 flex-col items-start justify-between rounded-2xl p-3.5 text-left transition-colors duration-200 sm:min-h-[124px] sm:p-4"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls="signal-panel"
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setMode(item)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  className="button-sm min-h-11 rounded-full px-4 py-2 text-center transition-colors duration-200 sm:px-5"
                   style={{
-                    backgroundColor: selected ? "var(--surface-raised)" : "var(--surface)",
-                    border: selected
-                      ? "1px solid var(--accent)"
-                      : "1px solid var(--ui-border)",
+                    backgroundColor: selected ? "var(--ink)" : "transparent",
+                    color: selected ? "var(--on-ink)" : "var(--text-secondary)",
                   }}
                 >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <span className="caption-4 mono-tabular text-[var(--text-muted)]">
-                      {stage.step}
-                    </span>
-                    <Icon
-                      size={18}
-                      aria-hidden="true"
-                      className={
-                        selected ? "text-[var(--accent)]" : "text-[var(--text-muted)]"
-                      }
-                    />
-                  </div>
-
-                  <div className="mt-4 w-full min-w-0">
-                    <div className="title-3 text-[var(--text-primary)]">{stage.label}</div>
-                    <div className="caption-4 mono-tabular mt-1 text-[var(--text-secondary)]">
-                      {stage.spec}
-                    </div>
-                  </div>
+                  {copy.signal.modes[item].tabLabel}
                 </button>
               );
             })}
           </div>
+          <p className="body-6 max-w-[40em] text-[var(--text-muted)]">{currentMode.summary}</p>
+        </div>
 
-          <div
-            role="region"
-            aria-live="polite"
-            className="lunaria-card mt-4 min-w-0 rounded-2xl p-4 sm:p-6"
-          >
-            <div className="flex flex-wrap items-center gap-3">
-              <CheckCircle
-                size={18}
-                aria-hidden="true"
-                className="shrink-0 text-[var(--accent)]"
-              />
-              <span className="title-3 text-[var(--text-primary)]">
-                {currentStage.step}. {currentStage.label}
-              </span>
-              <span className="caption-4 mono-tabular max-w-full break-words rounded-lg px-2.5 py-1 text-[var(--text-secondary)] lunaria-raised">
-                {currentStage.spec}
-              </span>
-            </div>
-            <p className="body-3 mt-3 max-w-[720px] text-[var(--text-secondary)]">
-              {currentStage.detail}
-            </p>
-          </div>
+        {/* One manga page: four panels, read left to right, then the wide closing panel. */}
+        <div
+          id="signal-panel"
+          role="tabpanel"
+          aria-labelledby={`signal-tab-${mode}`}
+          className="mt-8 grid gap-3.5 md:grid-cols-2 lg:grid-cols-6"
+        >
+          <TonePanel stage={source} className="lg:col-span-2" />
+          <TonePanel stage={decoder} className="lg:col-span-2" />
+          <BurstPanel stage={processor} shout={currentMode.shout} className="md:col-span-2 lg:col-span-2" />
+          <OutputPanel stage={output} bubble={currentMode.bubble} className="md:col-span-2 lg:col-span-6" />
         </div>
       </div>
     </section>
+  );
+}
+
+function PanelTag({ stage, light = false }: { stage: SignalStage; light?: boolean }) {
+  return (
+    <h3
+      className="mono-tabular relative self-start px-2.5 py-1.5 text-xs font-bold tracking-[0.14em] uppercase"
+      style={{
+        backgroundColor: light ? "var(--moon)" : "var(--ink)",
+        color: light ? "var(--bubble-ink)" : "var(--on-ink)",
+      }}
+    >
+      {stage.step} · {stage.label}
+    </h3>
+  );
+}
+
+function Caption({ children, light = false, className = "" }: { children: React.ReactNode; light?: boolean; className?: string }) {
+  return (
+    <p
+      className={`body-6 relative px-3.5 py-3 ${className}`}
+      style={{
+        backgroundColor: light ? "var(--moon)" : "var(--surface)",
+        color: light ? "var(--bubble-ink)" : "var(--text-primary)",
+        border: `2px solid ${light ? "var(--bubble-ink)" : "var(--ink)"}`,
+      }}
+    >
+      {children}
+    </p>
+  );
+}
+
+function TonePanel({ stage, className }: { stage: SignalStage; className: string }) {
+  return (
+    <article className={`ink-card relative flex min-h-[17rem] flex-col justify-between gap-6 sm:min-h-[22rem] overflow-hidden p-4 sm:p-5 ${className}`}>
+      {/* Screentone that thickens toward the bottom of the panel. */}
+      <div
+        aria-hidden="true"
+        className="tone absolute inset-0 text-[var(--tone)] [mask-image:linear-gradient(to_bottom,transparent_20%,#000_75%)]"
+      />
+      <PanelTag stage={stage} />
+      <p className="relative font-serif text-[clamp(1.5rem,1.2rem+1vw,2rem)] leading-[1.1] tracking-[-0.01em] text-[var(--text-primary)]">
+        {stage.spec}
+      </p>
+      <Caption>{stage.detail}</Caption>
+    </article>
+  );
+}
+
+function BurstPanel({ stage, shout, className }: { stage: SignalStage; shout: string; className: string }) {
+  return (
+    <article className={`ink-card relative flex min-h-[17rem] flex-col justify-between gap-6 sm:min-h-[22rem] overflow-hidden p-4 sm:p-5 ${className}`}>
+      <div aria-hidden="true" className="burst absolute -inset-[40%] text-[var(--tone)]" />
+      <PanelTag stage={stage} />
+      <div className="relative flex flex-col items-center gap-2 text-center">
+        <p
+          className="rounded-[50%] px-6 py-4 font-serif text-[clamp(1.75rem,1.4rem+1.2vw,2.5rem)] leading-none italic"
+          style={{
+            backgroundColor: "var(--surface)",
+            color: "var(--text-primary)",
+            border: "3px solid var(--ink)",
+          }}
+        >
+          {shout}
+        </p>
+        <p className="mono-tabular px-2 text-xs text-[var(--text-secondary)]" style={{ backgroundColor: "var(--surface)" }}>
+          {stage.spec}
+        </p>
+      </div>
+      <Caption>{stage.detail}</Caption>
+    </article>
+  );
+}
+
+function OutputPanel({ stage, bubble, className }: { stage: SignalStage; bubble: string; className: string }) {
+  return (
+    <article
+      className={`relative flex min-h-[22rem] flex-col gap-5 overflow-hidden p-4 sm:p-5 lg:min-h-[24rem] ${className}`}
+      style={{
+        backgroundColor: "var(--lunar-indigo)",
+        color: "var(--moon)",
+        border: "3px solid var(--ink)",
+      }}
+    >
+      <div
+        aria-hidden="true"
+        className="tone absolute inset-y-0 right-0 w-[55%] text-[rgba(244,246,252,0.22)]"
+      />
+      <PanelTag stage={stage} light />
+
+      <div className="relative flex flex-col gap-5 lg:max-w-[52%]">
+        <p className="speech self-start text-lg sm:ml-[6%] sm:text-xl" style={{ "--tail-x": "70%", "--tail-rotate": "45deg" } as React.CSSProperties}>
+          {bubble}
+        </p>
+        <p className="mono-tabular text-xs tracking-[0.08em] text-[rgba(244,246,252,0.85)]">
+          {stage.spec}
+        </p>
+        <Caption light>{stage.detail}</Caption>
+      </div>
+
+      <img
+        src="/mascot/lunaria-mendengarkan.svg"
+        alt=""
+        aria-hidden="true"
+        width={1106}
+        height={1247}
+        loading="lazy"
+        decoding="async"
+        className="pointer-events-none relative -mb-8 ml-auto h-auto w-[62%] max-w-[300px] select-none sm:w-[46%] lg:absolute lg:right-[3%] lg:bottom-[-9%] lg:mb-0 lg:w-[34%] lg:max-w-[400px]"
+      />
+    </article>
   );
 }

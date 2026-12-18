@@ -29,6 +29,7 @@ export function Navbar({ isSubPage = false, latestTag = "v1.1.0" }: NavbarProps)
         { href: "#signal-path", label: copy.nav.signalPath },
         { href: "#capabilities", label: copy.nav.features },
         { href: "#privacy", label: copy.nav.privacy },
+        { href: "#editions", label: copy.nav.editions },
         { href: "#download", label: copy.nav.download },
         { href: "#faq", label: copy.nav.faq },
       ];
@@ -119,78 +120,100 @@ export function Navbar({ isSubPage = false, latestTag = "v1.1.0" }: NavbarProps)
     setMenuOpen((prev) => !prev);
   };
 
+  const languageSwitch = (extraClass: string) => (
+    <div
+      role="group"
+      aria-label={copy.nav.languageLabel}
+      className={`items-center rounded-full p-0.5 ${extraClass}`}
+      style={{ border: "2px solid var(--ink)" }}
+    >
+      {(["en", "id"] as const).map((lang) => {
+        const active = locale === lang;
+        return (
+          <button
+            key={lang}
+            type="button"
+            lang={lang}
+            aria-label={copy.nav.langNames[lang]}
+            onClick={() => setLocale(lang)}
+            aria-pressed={active}
+            className="mono-tabular inline-flex min-h-10 min-w-10 items-center justify-center rounded-full px-2.5 text-xs font-bold uppercase tracking-[0.08em] transition-colors duration-200 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            style={{
+              backgroundColor: active ? "var(--ink)" : "transparent",
+              color: active ? "var(--on-ink)" : "var(--text-secondary)",
+            }}
+          >
+            {lang}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
-    <header className="site-header sticky top-0 z-40">
-      <div className="mx-auto max-w-6xl">
+    <>
+      {/* The booklet strip: catalog number and edition line, printed above the masthead. */}
+      <div className="kicker text-[0.6875rem] sm:text-xs" style={{ color: "var(--text-secondary)" }}>
+        <div className="wrap flex flex-wrap justify-between gap-x-6 gap-y-0.5 py-2">
+          <span>{copy.nav.stripLeft}</span>
+          <span className="hidden sm:inline">{copy.nav.stripRight.replace("{tag}", latestTag)}</span>
+        </div>
+      </div>
+
+      <header
+        className="site-header sticky top-0 z-40 backdrop-blur-md"
+        style={{
+          backgroundColor: "var(--surface-nav)",
+          borderTop: "1px solid var(--ink)",
+          borderBottom: "3px solid var(--ink)",
+        }}
+      >
         <nav
           aria-label={copy.nav.primaryNavLabel}
-          className="flex min-h-13 flex-wrap items-center justify-between gap-2 rounded-2xl px-2.5 py-1.5 backdrop-blur-md sm:min-h-14 sm:gap-3 sm:px-3 sm:py-2"
-          style={{
-            backgroundColor: "var(--surface-nav)",
-            border: "1px solid var(--hairline)",
-          }}
+          className="wrap flex min-h-16 items-center justify-between gap-x-5 gap-y-2 py-2"
         >
           <Link
             href="/"
             aria-current={!isSubPage ? "page" : undefined}
-            className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-1.5 text-inherit no-underline sm:gap-2.5 sm:px-2"
+            className="flex min-h-11 shrink-0 items-center gap-2.5 text-inherit no-underline"
           >
-            <LunariaMark className="h-7 w-7 shrink-0" />
-            <span className="title-3 whitespace-nowrap font-semibold text-[var(--text-primary)]">
+            <LunariaMark className="h-9 w-9 shrink-0 rounded-[9px]" />
+            <span className="font-serif text-[1.625rem] leading-none font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
               Lunaria
             </span>
           </Link>
 
-          <ul className="hidden flex-wrap items-center gap-0.5 lg:flex xl:gap-1">
-            {navItems.map((item) => (
+          <ul className="hidden min-w-0 flex-1 flex-wrap items-center gap-x-5 lg:flex xl:gap-x-6">
+            {navItems.map((item, idx) => (
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className="body-5 inline-flex min-h-11 items-center whitespace-nowrap rounded-xl px-2.5 py-2 text-[var(--text-secondary)] no-underline transition-colors duration-200 hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] xl:px-3"
+                  className="body-5 group inline-flex min-h-11 items-center whitespace-nowrap text-[var(--text-primary)] no-underline"
                 >
-                  {item.label}
+                  {/* One inline run, so the track number and the label share a baseline. */}
+                  <span>
+                    {!isSubPage && (
+                      <span aria-hidden="true" className="mono-tabular mr-1.5 text-xs text-[var(--text-muted)]">
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                    )}
+                    <span className="decoration-2 underline-offset-[6px] group-hover:underline">
+                      {item.label}
+                    </span>
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
 
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-            <div
-              role="group"
-              aria-label={copy.nav.languageLabel}
-              className="hidden items-center gap-1 rounded-xl p-1 sm:flex"
-              style={{
-                backgroundColor: "var(--surface-raised)",
-                border: "1px solid var(--hairline)",
-              }}
-            >
-              {(["en", "id"] as const).map((lang) => {
-                const active = locale === lang;
-                return (
-                  <button
-                    key={lang}
-                    type="button"
-                    lang={lang}
-                    aria-label={copy.nav.langNames[lang]}
-                    onClick={() => setLocale(lang)}
-                    aria-pressed={active}
-                    className="caption-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2.5 uppercase transition-colors duration-200"
-                    style={{
-                      backgroundColor: active ? "var(--surface)" : "transparent",
-                      color: active ? "var(--text-primary)" : "var(--text-muted)",
-                    }}
-                  >
-                    {lang}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="flex min-w-0 items-center gap-2">
+            {languageSwitch("hidden sm:flex")}
 
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === "dark" ? copy.nav.themeToLight : copy.nav.themeToDark}
-              className="btn-secondary flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+              className="btn-secondary flex h-11 w-11 shrink-0 items-center justify-center"
             >
               {theme === "dark" ? (
                 <Sun size={18} aria-hidden="true" />
@@ -202,7 +225,7 @@ export function Navbar({ isSubPage = false, latestTag = "v1.1.0" }: NavbarProps)
             {!isSubPage && (
               <a
                 href="#download"
-                className="btn-primary button-sm hidden min-h-11 shrink-0 items-center whitespace-nowrap rounded-xl px-4 py-2 no-underline md:inline-flex"
+                className="btn-primary button-sm hidden min-h-11 shrink-0 items-center whitespace-nowrap px-5 py-2 no-underline md:inline-flex"
               >
                 {copy.nav.downloadCta}
               </a>
@@ -216,7 +239,7 @@ export function Navbar({ isSubPage = false, latestTag = "v1.1.0" }: NavbarProps)
               popoverTargetAction="toggle"
               aria-expanded={menuOpen}
               aria-controls="mobile-nav-panel"
-              className="nav-menu-trigger btn-secondary button-sm flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 lg:hidden"
+              className="nav-menu-trigger btn-secondary button-sm flex min-h-11 shrink-0 items-center gap-1.5 px-4 lg:hidden"
             >
               {menuOpen ? (
                 <X size={18} aria-hidden="true" />
@@ -231,71 +254,46 @@ export function Navbar({ isSubPage = false, latestTag = "v1.1.0" }: NavbarProps)
               id="mobile-nav-panel"
               popover="auto"
               data-fallback-open={menuOpen ? "true" : "false"}
-              className="nav-menu-panel rounded-2xl p-3.5 backdrop-blur-lg sm:p-4 lg:hidden"
+              className="nav-menu-panel p-3.5 backdrop-blur-lg sm:p-4 lg:hidden"
               style={{
                 backgroundColor: "var(--surface-menu)",
-                border: "1px solid var(--hairline-strong)",
+                border: "3px solid var(--ink)",
               }}
             >
               <div className="flex flex-col gap-1.5">
-                <ul className="flex flex-col gap-1.5">
-                  {navItems.map((item) => (
-                    <li key={item.href}>
+                <ul className="flex flex-col">
+                  {navItems.map((item, idx) => (
+                    <li key={item.href} style={{ borderBottom: "1px solid var(--hairline-strong)" }}>
                       <Link
                         href={item.href}
                         onClick={closeMenu}
-                        className="title-3 flex min-h-11 items-center rounded-xl px-3 py-2 text-[var(--text-primary)] no-underline transition-colors duration-200 hover:bg-[var(--surface-raised)]"
+                        className="flex min-h-12 items-center px-1 py-2 text-[var(--text-primary)] no-underline hover:text-[var(--accent)]"
                       >
-                        {item.label}
+                        <span>
+                          {!isSubPage && (
+                            <span aria-hidden="true" className="mono-tabular mr-3 text-xs text-[var(--text-muted)]">
+                              {String(idx + 1).padStart(2, "0")}
+                            </span>
+                          )}
+                          <span className="font-serif text-xl">{item.label}</span>
+                        </span>
                       </Link>
                     </li>
                   ))}
                 </ul>
 
-                <div
-                  className="mt-2 flex items-center justify-between gap-3 pt-3 sm:hidden"
-                  style={{ borderTop: "1px solid var(--hairline)" }}
-                >
+                <div className="mt-2 flex items-center justify-between gap-3 pt-2 sm:hidden">
                   <span className="body-5 text-[var(--text-secondary)]">
                     {copy.nav.languageLabel}
                   </span>
-                  <div
-                    role="group"
-                    aria-label={copy.nav.languageLabel}
-                    className="flex items-center gap-1.5 rounded-xl p-1"
-                    style={{
-                      backgroundColor: "var(--surface-raised)",
-                      border: "1px solid var(--hairline)",
-                    }}
-                  >
-                    {(["en", "id"] as const).map((lang) => {
-                      const active = locale === lang;
-                      return (
-                        <button
-                          key={lang}
-                          type="button"
-                          lang={lang}
-                          aria-label={copy.nav.langNames[lang]}
-                          onClick={() => setLocale(lang)}
-                          aria-pressed={active}
-                          className="caption-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2.5 uppercase transition-colors duration-200"
-                          style={{
-                            backgroundColor: active ? "var(--surface)" : "transparent",
-                            color: active ? "var(--text-primary)" : "var(--text-muted)",
-                          }}
-                        >
-                          {lang}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {languageSwitch("flex")}
                 </div>
 
                 {!isSubPage && (
                   <a
                     href="#download"
                     onClick={closeMenu}
-                    className="btn-primary button-md mt-2 flex min-h-12 w-full items-center justify-center rounded-xl px-4 py-3 text-center no-underline md:hidden"
+                    className="btn-primary button-md mt-3 flex min-h-12 w-full items-center justify-center px-4 py-3 text-center no-underline md:hidden"
                   >
                     {mobileCtaLabel}
                   </a>
@@ -304,7 +302,7 @@ export function Navbar({ isSubPage = false, latestTag = "v1.1.0" }: NavbarProps)
             </div>
           </div>
         </nav>
-      </div>
-    </header>
+      </header>
+    </>
   );
 }

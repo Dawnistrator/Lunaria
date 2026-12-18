@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, JetBrains_Mono, Newsreader } from "next/font/google";
 import { Providers } from "@/components/Providers";
 import { SkipLink } from "@/components/SkipLink";
 import "./globals.css";
@@ -10,10 +10,19 @@ const geistSans = Geist({
   variable: "--font-geist",
 });
 
-const geistMono = Geist_Mono({
+// Booklet serif for headlines. Variable weight, with the optical size axis for large display cuts.
+const newsreader = Newsreader({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-geist-mono",
+  style: ["normal", "italic"],
+  axes: ["opsz"],
+  variable: "--font-newsreader",
+});
+
+// Catalog numbers, specs and file names.
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "700"],
+  variable: "--font-jetbrains",
 });
 
 const resolvedHost =
@@ -35,7 +44,11 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   icons: {
-    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icon.png", type: "image/png", sizes: "32x32" },
+    ],
+    apple: [{ url: "/apple-icon.png", type: "image/png", sizes: "180x180" }],
   },
   openGraph: {
     type: "website",
@@ -59,24 +72,27 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   viewportFit: "cover",
+  colorScheme: "light dark",
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: "#0d101b" },
-    { media: "(prefers-color-scheme: light)", color: "#f5f7fc" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f6fc" },
   ],
 };
 
+// Runs before first paint. A stored theme pins paper or night; without one the page follows
+// the system scheme through CSS, so nothing breaks when scripts are off.
 const themeInitScript = `
 (function() {
   try {
     var t = localStorage.getItem('lunaria-web-theme');
-    document.documentElement.setAttribute('data-theme', (t === 'light' || t === 'dark') ? t : 'dark');
+    if (t === 'light' || t === 'dark') {
+      document.documentElement.setAttribute('data-theme', t);
+    }
     var l = localStorage.getItem('lunaria-web-locale');
     if (l === 'id' || l === 'en') {
       document.documentElement.lang = l;
     }
-  } catch (e) {
-    document.documentElement.setAttribute('data-theme', 'dark');
-  }
+  } catch (e) {}
 })();
 `;
 
@@ -88,9 +104,8 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-theme="dark"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable}`}
+      className={`${geistSans.variable} ${newsreader.variable} ${jetbrainsMono.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />

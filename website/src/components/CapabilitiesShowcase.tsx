@@ -1,168 +1,58 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import Image from "next/image";
-import { Check } from "@phosphor-icons/react";
+import React from "react";
 import { useAppPreferences } from "@/components/Providers";
+
+/** Track numbers continue from the signal path, which is track 01. */
+const FIRST_TRACK = 2;
 
 export function CapabilitiesShowcase() {
   const { copy } = useAppPreferences();
-  const [activeScreenIndex, setActiveScreenIndex] = useState(0);
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  const screens = copy.capabilities.screens;
-  const activeScreen = screens[activeScreenIndex] ?? screens[0];
-
-  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    let nextIdx: number | null = null;
-    if (event.key === "ArrowRight") {
-      nextIdx = (idx + 1) % screens.length;
-    } else if (event.key === "ArrowLeft") {
-      nextIdx = (idx - 1 + screens.length) % screens.length;
-    } else if (event.key === "Home") {
-      nextIdx = 0;
-    } else if (event.key === "End") {
-      nextIdx = screens.length - 1;
-    }
-    if (nextIdx === null) return;
-    event.preventDefault();
-    setActiveScreenIndex(nextIdx);
-    tabRefs.current[nextIdx]?.focus();
-  };
+  const { sectionLabel, heading, lead, tracks } = copy.capabilities;
 
   return (
-    <section
-      id="capabilities"
-      className="px-4 py-12 sm:px-6 md:py-20 lg:py-24"
-      style={{ borderTop: "1px solid var(--hairline)" }}
-    >
-      <div className="mx-auto max-w-6xl">
-        <div className="max-w-[680px]">
-          <p className="body-5 text-[var(--accent)]">{copy.capabilities.sectionLabel}</p>
-          <h2 className="heading-3 mt-2 text-[var(--text-primary)]">
-            {copy.capabilities.heading}
-          </h2>
-          <p className="body-3 mt-4 text-[var(--text-secondary)]">
-            {copy.capabilities.lead}
-          </p>
+    <section id="capabilities" className="rule-top">
+      <div className="wrap grid gap-x-16 gap-y-10 py-14 md:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="flex flex-col gap-4 self-start lg:sticky lg:top-28">
+          <p className="kicker">{sectionLabel}</p>
+          <h2 className="heading-2 text-[var(--text-primary)]">{heading}</h2>
+          <p className="lead text-[var(--text-secondary)]">{lead}</p>
         </div>
 
-        <div className="mt-8 grid items-start gap-8 md:mt-10 md:grid-cols-12 md:gap-8 lg:gap-12">
-          <div className="flex min-w-0 flex-col items-center md:col-span-5">
-            <div
-              role="tablist"
-              aria-label={copy.capabilities.screenSelectorLabel}
-              className="mb-5 grid w-full grid-cols-2 gap-2 sm:mb-6 sm:flex sm:flex-wrap sm:justify-center md:justify-start"
+        {/* A tracklist: number, title, dotted leader, and the spec where the running time would be. */}
+        <ol className="min-w-0" style={{ borderTop: "2px solid var(--ink)" }}>
+          {tracks.map((track, idx) => (
+            <li
+              key={track.id}
+              className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-2 py-5 sm:grid-cols-[2.75rem_minmax(0,1fr)] sm:py-6"
+              style={{ borderBottom: "1px solid var(--ink)" }}
             >
-              {screens.map((screen, idx) => {
-                const selected = idx === activeScreenIndex;
-                return (
-                  <button
-                    key={screen.id}
-                    ref={(el) => {
-                      tabRefs.current[idx] = el;
-                    }}
-                    id={`cap-tab-${screen.id}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    aria-controls={`cap-panel-${screen.id}`}
-                    tabIndex={selected ? 0 : -1}
-                    onClick={() => setActiveScreenIndex(idx)}
-                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                    className="button-sm min-h-11 rounded-xl px-3 py-2 text-center transition-colors duration-200"
-                    style={{
-                      backgroundColor: selected
-                        ? "var(--accent-fill)"
-                        : "var(--surface)",
-                      color: selected ? "var(--on-accent)" : "var(--text-secondary)",
-                      border: selected
-                        ? "1px solid var(--accent-fill)"
-                        : "1px solid var(--ui-border)",
-                    }}
-                  >
-                    {screen.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              className="w-full max-w-[240px] rounded-3xl p-2 sm:max-w-[260px] lg:max-w-[290px]"
-              style={{
-                backgroundColor: "var(--surface)",
-                border: "1px solid var(--hairline-strong)",
-                boxShadow: "var(--shadow-device)",
-              }}
-            >
-              <Image
-                src={activeScreen.src}
-                alt={activeScreen.alt}
-                width={activeScreen.width}
-                height={activeScreen.height}
-                sizes="(max-width: 639px) 240px, (max-width: 1023px) 260px, 290px"
-                className="block aspect-[720/1507] h-auto w-full rounded-2xl"
-              />
-            </div>
-          </div>
-
-          <div className="min-w-0 md:col-span-7">
-            <div
-              id={`cap-panel-${activeScreen.id}`}
-              role="tabpanel"
-              aria-labelledby={`cap-tab-${activeScreen.id}`}
-              className="lunaria-card rounded-2xl p-4 sm:p-6"
-            >
-              <h3 className="heading-5 text-[var(--text-primary)]">
-                {activeScreen.title}
-              </h3>
-              <p className="body-3 mt-3 text-[var(--text-secondary)]">
-                {activeScreen.description}
-              </p>
-
-              <ul className="mt-5 flex flex-wrap gap-2">
-                {activeScreen.specs.map((spec) => (
-                  <li
-                    key={spec}
-                    className="body-5 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[var(--text-primary)] lunaria-raised"
-                  >
-                    <Check
-                      size={15}
-                      aria-hidden="true"
-                      className="text-[var(--accent)]"
-                    />
-                    <span>{spec}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="mt-8">
-              <h3 className="body-5 text-[var(--text-muted)]">
-                {copy.capabilities.pillarsHeading}
-              </h3>
-              <div
-                className="mt-3 divide-y"
-                style={{ borderColor: "var(--hairline)" }}
-              >
-                {copy.capabilities.pillars.map((pillar) => (
-                  <div
-                    key={pillar.title}
-                    className="py-4"
-                    style={{ borderColor: "var(--hairline)" }}
-                  >
-                    <h4 className="title-3 text-[var(--text-primary)]">
-                      {pillar.title}
-                    </h4>
-                    <p className="body-6 mt-1.5 text-[var(--text-secondary)]">
-                      {pillar.detail}
-                    </p>
-                  </div>
-                ))}
+              <span aria-hidden="true" className="mono-tabular pt-2 text-[0.8125rem] text-[var(--text-muted)]">
+                {String(idx + FIRST_TRACK).padStart(2, "0")}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
+                  <h3 className="heading-5 text-[var(--text-primary)]">{track.title}</h3>
+                  <span aria-hidden="true" className="lead-dots hidden sm:block" />
+                  <span className="mono-tabular text-[0.8125rem] whitespace-nowrap text-[var(--text-secondary)]">
+                    {track.tag}
+                  </span>
+                </div>
+                <p className="body-6 mt-2.5 max-w-[44em] text-[var(--text-secondary)]">{track.detail}</p>
+                <ul className="mono-tabular mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--text-muted)]">
+                  {track.specs.map((spec) => (
+                    <li key={spec}>
+                      <span aria-hidden="true" className="mr-1.5">
+                        +
+                      </span>
+                      {spec}
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </div>
-          </div>
-        </div>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );

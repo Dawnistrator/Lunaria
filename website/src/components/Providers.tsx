@@ -13,8 +13,8 @@ import { dictionaries, type Copy, type Locale } from "@/lib/i18n";
 export type ThemeMode = "dark" | "light";
 
 interface AppPreferencesContextValue {
+  /** The scheme on screen: the pinned one, or the system's when nothing is pinned. */
   theme: ThemeMode;
-  setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
   locale: Locale;
   setLocale: (locale: Locale) => void;
@@ -25,20 +25,35 @@ const AppPreferencesContext = createContext<AppPreferencesContextValue | null>(n
 
 const THEME_STORAGE_KEY = "lunaria-web-theme";
 const LOCALE_STORAGE_KEY = "lunaria-web-locale";
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+function parseTheme(value: string | null): ThemeMode | null {
+  return value === "light" || value === "dark" ? value : null;
+}
+
+function applyPinnedTheme(pinned: ThemeMode | null) {
+  if (pinned) {
+    document.documentElement.setAttribute("data-theme", pinned);
+  } else {
+    document.documentElement.removeAttribute("data-theme");
+  }
+}
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>("dark");
+  const [pinnedTheme, setPinnedTheme] = useState<ThemeMode | null>(null);
+  const [systemTheme, setSystemTheme] = useState<ThemeMode>("light");
   const [locale, setLocaleState] = useState<Locale>("en");
 
   useEffect(() => {
+    const darkQuery = window.matchMedia(DARK_QUERY);
+    setSystemTheme(darkQuery.matches ? "dark" : "light");
+    const handleSchemeChange = (event: MediaQueryListEvent) => {
+      setSystemTheme(event.matches ? "dark" : "light");
+    };
+    darkQuery.addEventListener("change", handleSchemeChange);
+
     try {
-      const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
-      if (savedTheme === "light" || savedTheme === "dark") {
-        setThemeState(savedTheme);
-        document.documentElement.setAttribute("data-theme", savedTheme);
-      } else {
-        document.documentElement.setAttribute("data-theme", "dark");
-      }
+      setPinnedTheme(parseTheme(window.localStorage.getItem(THEME_STORAGE_KEY)));
 
       const savedLocale = window.localStorage.getItem(LOCALE_STORAGE_KEY);
       if (savedLocale === "id" || savedLocale === "en") {
@@ -46,14 +61,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
         document.documentElement.lang = savedLocale;
       }
     } catch {
-      document.documentElement.setAttribute("data-theme", "dark");
+      // Storage can be blocked. The page then follows the system scheme.
     }
 
     const handleStorage = (event: StorageEvent) => {
       if (event.key === THEME_STORAGE_KEY) {
-        const nextTheme: ThemeMode = event.newValue === "light" ? "light" : "dark";
-        setThemeState(nextTheme);
-        document.documentElement.setAttribute("data-theme", nextTheme);
+        const nextPinned = parseTheme(event.newValue);
+        setPinnedTheme(nextPinned);
+        applyPinnedTheme(nextPinned);
       } else if (event.key === LOCALE_STORAGE_KEY) {
         const nextLocale: Locale = event.newValue === "id" ? "id" : "en";
         setLocaleState(nextLocale);
@@ -62,31 +77,32 @@ export function Providers({ children }: { children: React.ReactNode }) {
     };
 
     window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+    return () => {
+      darkQuery.removeEventListener("change", handleSchemeChange);
+      window.removeEventListener("storage", handleStorage);
+    };
   }, []);
 
-  const setTheme = useCallback((nextTheme: ThemeMode) => {
-    setThemeState(nextTheme);
-    document.documentElement.setAttribute("data-theme", nextTheme);
+  const theme: ThemeMode = pinnedTheme ?? systemTheme;
+
+  // Switch to the opposite of what is on screen. Landing back on the system scheme clears
+  // the pin, so the page follows the system again; a different scheme is stored as is.
+  const toggleTheme = useCallback(() => {
+    const system: ThemeMode = window.matchMedia(DARK_QUERY).matches ? "dark" : "light";
+    const target: ThemeMode = (pinnedTheme ?? system) === "dark" ? "light" : "dark";
+    const nextPinned = target === system ? null : target;
+    setPinnedTheme(nextPinned);
+    applyPinnedTheme(nextPinned);
     try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+      if (nextPinned) {
+        window.localStorage.setItem(THEME_STORAGE_KEY, nextPinned);
+      } else {
+        window.localStorage.removeItem(THEME_STORAGE_KEY);
+      }
     } catch {
       // Ignore storage failures in private sessions
     }
-  }, []);
-
-  const toggleTheme = useCallback(() => {
-    setThemeState((prev) => {
-      const next: ThemeMode = prev === "dark" ? "light" : "dark";
-      document.documentElement.setAttribute("data-theme", next);
-      try {
-        window.localStorage.setItem(THEME_STORAGE_KEY, next);
-      } catch {
-        // Ignore storage failures in private sessions
-      }
-      return next;
-    });
-  }, []);
+  }, [pinnedTheme]);
 
   const setLocale = useCallback((nextLocale: Locale) => {
     setLocaleState(nextLocale);
@@ -101,13 +117,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const value = useMemo<AppPreferencesContextValue>(
     () => ({
       theme,
-      setTheme,
       toggleTheme,
       locale,
       setLocale,
       copy: dictionaries[locale],
     }),
-    [theme, setTheme, toggleTheme, locale, setLocale],
+    [theme, toggleTheme, locale, setLocale],
   );
 
   return <AppPreferencesContext value={value}>{children}</AppPreferencesContext>;

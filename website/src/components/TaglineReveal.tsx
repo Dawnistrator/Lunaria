@@ -110,13 +110,10 @@ export function TaglineReveal() {
   let runningWordIndex = 0;
 
   return (
-    <section
-      className="px-4 py-14 sm:px-6 md:py-24 lg:py-28"
-      style={{ borderTop: "1px solid var(--hairline)" }}
-    >
-      <div ref={containerRef} className="mx-auto max-w-6xl">
-        <div className="mx-auto max-w-[680px] text-center">
-          <h2 className="heading-2 text-[var(--text-primary)]">
+    <section className="rule-top">
+      <div ref={containerRef} className="wrap py-16 md:py-24 lg:py-28">
+        <div className="mx-auto max-w-[760px] text-center">
+          <h2 className="heading-2 italic text-[var(--text-primary)]">
             {wordCounts.perLine.map((words, lineIdx) => (
               <span key={lineIdx} className="block">
                 {words.map((word) => {
@@ -127,7 +124,9 @@ export function TaglineReveal() {
                       key={`${lineIdx}-${index}`}
                       className="mr-[0.25em] inline-block transition-opacity duration-500 last:mr-0"
                       style={{
-                        opacity: revealed ? 1 : 0.28,
+                        // 0.55 keeps unrevealed words above 3:1 in both themes (3.7:1 paper, 5.4:1 night),
+                        // so the line stays readable before scripts run or when the reveal stops halfway.
+                        opacity: revealed ? 1 : 0.55,
                         transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
                       }}
                     >

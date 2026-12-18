@@ -5,6 +5,7 @@ import { SignalPathExplorer } from "@/components/SignalPathExplorer";
 import { CapabilitiesShowcase } from "@/components/CapabilitiesShowcase";
 import { TaglineReveal } from "@/components/TaglineReveal";
 import { PrivacyProof } from "@/components/PrivacyProof";
+import { EditionsGuide } from "@/components/EditionsGuide";
 import { DownloadCenter } from "@/components/DownloadCenter";
 import { FaqSection } from "@/components/FaqSection";
 import { Footer } from "@/components/Footer";
@@ -60,6 +61,7 @@ export default async function HomePage() {
         <CapabilitiesShowcase />
         <TaglineReveal />
         <PrivacyProof latestTag={release.tagName} />
+        <EditionsGuide />
         <DownloadCenter
           initialRelease={release}
           initialWindowsRelease={windowsRelease}

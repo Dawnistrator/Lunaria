@@ -27,16 +27,20 @@ export function Footer({
   const { theme, copy } = useAppPreferences();
   const ctaLabel = copy.footer.ctaButton.replace(/v\d+\.\d+\.\d+/, latestTag);
 
+  // The back cover: the page's tracklist in the same order and numbers as the navbar, then the
+  // project links.
   const columns = useMemo<FooterColumn[]>(
     () => [
       {
-        title: copy.footer.columns.product,
+        title: copy.footer.columns.tracklist,
         links: [
           { label: copy.nav.signalPath, href: "/#signal-path" },
           { label: copy.nav.features, href: "/#capabilities" },
+          { label: copy.nav.privacy, href: "/#privacy" },
+          { label: copy.nav.editions, href: "/#editions" },
           { label: copy.nav.download, href: "/#download" },
           { label: copy.nav.faq, href: "/#faq" },
-        ],
+        ].map((link, idx) => ({ ...link, number: String(idx + 1).padStart(2, "0") })),
       },
       {
         title: copy.footer.columns.project,
@@ -44,13 +48,7 @@ export function Footer({
           { label: copy.footer.links.github, href: GITHUB_REPO_URL, external: true },
           { label: copy.footer.links.releases, href: GITHUB_RELEASES_URL, external: true },
           { label: copy.footer.links.issues, href: GITHUB_ISSUES_URL, external: true },
-        ],
-      },
-      {
-        title: copy.footer.columns.trust,
-        links: [
           { label: copy.footer.links.privacy, href: "/privacy" },
-          { label: copy.footer.links.privacyChecks, href: "/#privacy" },
           { label: copy.footer.links.license, href: GITHUB_LICENSE_URL, external: true },
         ],
       },
@@ -61,32 +59,41 @@ export function Footer({
   const palette = useMemo(
     () =>
       theme === "light"
-        ? { background: "#f5f7fc", ink: "#0e1224", warm: "#32428a" }
-        : { background: "#0d101b", ink: "#f4f6fc", warm: "#9ab0ff" },
+        ? { background: "#f4f6fc", ink: "#161e42", warm: "#32428a" }
+        : { background: "#0d101b", ink: "#e9ecf8", warm: "#9ab0ff" },
     [theme],
   );
 
   return (
     <>
       {!hideFinalCta && (
-        <section
-          aria-label={copy.footer.ctaHeading}
-          className="px-4 py-12 sm:px-6 md:py-16"
-          style={{ borderTop: "1px solid var(--hairline)" }}
-        >
-          <div className="mx-auto max-w-6xl">
-            <div className="lunaria-card flex flex-col items-start justify-between gap-5 rounded-2xl p-5 sm:p-8 md:flex-row md:items-center">
-              <h2 className="heading-4 max-w-[520px] text-[var(--text-primary)]">
-                {copy.footer.ctaHeading}
-              </h2>
-              <a
-                href="#download"
-                className="btn-primary button-md inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-center no-underline md:w-auto"
-              >
-                <span>{ctaLabel}</span>
-                <ArrowDown size={18} aria-hidden="true" />
-              </a>
+        <section aria-labelledby="final-cta-heading" className="rule-top">
+          <div className="wrap flex flex-col gap-6 py-12 sm:flex-row sm:items-end sm:justify-between md:py-16">
+            <div className="flex items-end gap-4 sm:gap-6">
+              <img
+                src="/mascot/lunaria-mengantuk.svg"
+                alt=""
+                aria-hidden="true"
+                width={1147}
+                height={1249}
+                loading="lazy"
+                decoding="async"
+                className="mascot-sticker pointer-events-none h-auto w-24 shrink-0 select-none sm:w-32"
+              />
+              <div className="flex min-w-0 flex-col gap-2 pb-1">
+                <p className="kicker">{copy.footer.endLabel}</p>
+                <h2 id="final-cta-heading" className="heading-3 max-w-[16em] text-[var(--text-primary)]">
+                  {copy.footer.ctaHeading}
+                </h2>
+              </div>
             </div>
+            <a
+              href="#download"
+              className="btn-primary button-md inline-flex min-h-13 w-full shrink-0 items-center justify-center gap-2 px-6 py-3 text-center no-underline sm:w-auto"
+            >
+              <span>{ctaLabel}</span>
+              <ArrowDown size={18} aria-hidden="true" />
+            </a>
           </div>
         </section>
       )}
@@ -100,14 +107,14 @@ export function Footer({
         backToTopLabel={copy.footer.backToTop}
         palette={palette}
         fontFamily="inherit"
-        fontWeight={600}
+        fontWeight={500}
         monoFamily="var(--font-mono)"
         dotGap={6}
         radius={84}
         crop={0.2}
         grain={0.45}
         height="clamp(400px, 44vw, 560px)"
-        className="border-t border-[var(--hairline)]"
+        className="font-serif border-t-[3px] border-[var(--ink)]"
       />
     </>
   );
