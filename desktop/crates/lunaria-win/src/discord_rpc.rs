@@ -20,10 +20,33 @@ const DISCORD_OP_PONG: u32 = 4;
 const MAX_IPC_FRAME_BYTES: usize = 65_536;
 const RETRY_INTERVAL: Duration = Duration::from_secs(5);
 
-/// Built-in public Lunaria Application ID registered on Discord Developer Portal.
+/// Built-in public Standard application ID from Discord Developer Portal.
 pub const DEFAULT_DISCORD_CLIENT_ID: &str = "1575841247564791828";
-/// Art asset shown when no valid image URL is supplied.
-const DEFAULT_LARGE_IMAGE_ASSET: &str = "lunaria_logo";
+
+/// Per-edition application identity and asset key used for the built-in artwork.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DiscordRpcDefaults {
+    /// Discord Application ID used when no custom ID or environment override is set.
+    pub client_id: &'static str,
+    /// Image key uploaded to this application in Discord Developer Portal.
+    pub large_image_asset_key: &'static str,
+    /// Optional small image key uploaded to this application.
+    pub small_image_asset_key: Option<&'static str>,
+}
+
+/// Standard edition Discord application defaults.
+pub const STANDARD_DISCORD_RPC_DEFAULTS: DiscordRpcDefaults = DiscordRpcDefaults {
+    client_id: DEFAULT_DISCORD_CLIENT_ID,
+    large_image_asset_key: "lunaria_mascot_listening",
+    small_image_asset_key: Some("play"),
+};
+
+/// Eclipse edition Discord application defaults.
+pub const ECLIPSE_DISCORD_RPC_DEFAULTS: DiscordRpcDefaults = DiscordRpcDefaults {
+    client_id: "1582411112895217837",
+    large_image_asset_key: "lunaria_mascot_listening",
+    small_image_asset_key: None,
+};
 
 /// Playback telemetry snapshot forwarded to Discord Rich Presence.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -191,16 +214,22 @@ impl fmt::Debug for DiscordRpcHost {
 }
 
 impl DiscordRpcHost {
-    /// Spawns the background Discord IPC worker in idle/disabled state (`0%` CPU).
+    /// Spawns the Standard Discord IPC worker in idle/disabled state (`0%` CPU).
     #[must_use]
     pub fn new() -> Self {
+        Self::with_defaults(STANDARD_DISCORD_RPC_DEFAULTS)
+    }
+
+    /// Spawns a Discord IPC worker with application-scoped ID and image defaults.
+    #[must_use]
+    pub fn with_defaults(defaults: DiscordRpcDefaults) -> Self {
         let (tx, rx) = unbounded::<RpcCommand>();
         let status = Arc::new(AtomicU8::new(DiscordRpcStatus::Disabled as u8));
         let status_bg = Arc::clone(&status);
 
         let worker = thread::Builder::new()
             .name("lunaria-discord-rpc".to_owned())
-            .spawn(move || run_rpc_worker(&rx, &status_bg))
+            .spawn(move || run_rpc_worker(&rx, &status_bg, defaults))
             .ok();
 
         Self { tx, status, worker }
@@ -242,6 +271,18 @@ impl Drop for DiscordRpcHost {
 /// or Lunaria's built-in Application ID (`DEFAULT_DISCORD_CLIENT_ID`).
 #[must_use]
 pub fn resolve_discord_client_id(configured: &str, env_fallback: Option<&str>) -> Option<String> {
+    resolve_discord_client_id_with_default(
+        configured,
+        env_fallback,
+        STANDARD_DISCORD_RPC_DEFAULTS.client_id,
+    )
+}
+
+fn resolve_discord_client_id_with_default(
+    configured: &str,
+    env_fallback: Option<&str>,
+    default_client_id: &str,
+) -> Option<String> {
     let pick = |raw: &str| -> Option<String> {
         let trimmed = raw.trim();
         if !trimmed.is_empty() && trimmed.bytes().all(|b| b.is_ascii_digit()) {
@@ -252,7 +293,7 @@ pub fn resolve_discord_client_id(configured: &str, env_fallback: Option<&str>) -
     };
     pick(configured)
         .or_else(|| env_fallback.and_then(pick))
-        .or_else(|| pick(DEFAULT_DISCORD_CLIENT_ID))
+        .or_else(|| pick(default_client_id))
 }
 
 /// Checks that a user-provided image is a public, direct HTTPS image URL.
@@ -496,6 +537,26 @@ pub fn build_set_activity_payload(
     snap: &DiscordActivitySnapshot,
     now_epoch_secs: u64,
 ) -> Value {
+    build_set_activity_payload_for_app(
+        pid,
+        nonce,
+        snap,
+        now_epoch_secs,
+        STANDARD_DISCORD_RPC_DEFAULTS,
+        STANDARD_DISCORD_RPC_DEFAULTS.client_id,
+    )
+}
+
+/// Builds an activity payload with the app asset only when the active ID matches its owner.
+#[must_use]
+pub fn build_set_activity_payload_for_app(
+    pid: u32,
+    nonce: &str,
+    snap: &DiscordActivitySnapshot,
+    now_epoch_secs: u64,
+    defaults: DiscordRpcDefaults,
+    active_client_id: &str,
+) -> Value {
     if !snap.has_track || !snap.is_playing {
         return json!({
             "cmd": "SET_ACTIVITY",
@@ -532,11 +593,28 @@ pub fn build_set_activity_payload(
         && (validate_discord_image_url(configured_large_image).is_ok()
             || is_cover_art_archive_url(configured_large_image))
     {
-        canonicalize_signed_discord_attachment_url(configured_large_image)
-            .unwrap_or_else(|| configured_large_image.to_owned())
+        Some(
+            canonicalize_signed_discord_attachment_url(configured_large_image)
+                .unwrap_or_else(|| configured_large_image.to_owned()),
+        )
+    } else if active_client_id == defaults.client_id {
+        Some(defaults.large_image_asset_key.to_owned())
     } else {
-        DEFAULT_LARGE_IMAGE_ASSET.to_owned()
+        None
     };
+
+    let mut assets = json!({
+        "large_text": large_text,
+        "small_text": small_text,
+    });
+    if let Some(large_image) = large_image {
+        assets["large_image"] = json!(large_image);
+    }
+    if active_client_id == defaults.client_id
+        && let Some(small_image_asset_key) = defaults.small_image_asset_key
+    {
+        assets["small_image"] = json!(small_image_asset_key);
+    }
 
     json!({
         "cmd": "SET_ACTIVITY",
@@ -547,16 +625,23 @@ pub fn build_set_activity_payload(
                 "details": details,
                 "state": state,
                 "timestamps": timestamps,
-                "assets": {
-                    "large_image": large_image,
-                    "large_text": large_text,
-                    "small_image": "play",
-                    "small_text": small_text,
-                },
+                "assets": assets,
             }
         },
         "nonce": nonce,
     })
+}
+
+fn activity_has_large_image(
+    snap: &DiscordActivitySnapshot,
+    defaults: DiscordRpcDefaults,
+    active_client_id: &str,
+) -> bool {
+    let configured_image = snap.large_image_url.trim();
+    (!configured_image.is_empty()
+        && (validate_discord_image_url(configured_image).is_ok()
+            || is_cover_art_archive_url(configured_image)))
+        || active_client_id == defaults.client_id
 }
 
 /// Encodes a Discord IPC frame (`[opcode: u32 LE][length: u32 LE][UTF-8 JSON]`).
@@ -705,7 +790,7 @@ fn clear_activity_before_close(
     }
 }
 
-fn run_rpc_worker(rx: &Receiver<RpcCommand>, status_out: &AtomicU8) {
+fn run_rpc_worker(rx: &Receiver<RpcCommand>, status_out: &AtomicU8, defaults: DiscordRpcDefaults) {
     let mut enabled = false;
     let mut configured_id = String::new();
     let mut latest_snapshot = DiscordActivitySnapshot::default();
@@ -717,7 +802,11 @@ fn run_rpc_worker(rx: &Receiver<RpcCommand>, status_out: &AtomicU8) {
     loop {
         let env_id = std::env::var("LUNARIA_DISCORD_CLIENT_ID").ok();
         let active_client_id = if enabled {
-            resolve_discord_client_id(&configured_id, env_id.as_deref())
+            resolve_discord_client_id_with_default(
+                &configured_id,
+                env_id.as_deref(),
+                defaults.client_id,
+            )
         } else {
             None
         };
@@ -748,11 +837,13 @@ fn run_rpc_worker(rx: &Receiver<RpcCommand>, status_out: &AtomicU8) {
 
             if dirty && let Some(stream) = pipe.as_mut() {
                 nonce_seq = nonce_seq.saturating_add(1);
-                let payload = build_set_activity_payload(
+                let payload = build_set_activity_payload_for_app(
                     pid,
                     &format!("lunaria-{nonce_seq}"),
                     &latest_snapshot,
                     now_epoch_secs(),
+                    defaults,
+                    client_id,
                 );
                 match send_ipc_frame(stream, DISCORD_OP_FRAME, &payload) {
                     Ok(result) => {
@@ -766,7 +857,7 @@ fn run_rpc_worker(rx: &Receiver<RpcCommand>, status_out: &AtomicU8) {
                             result,
                             latest_snapshot.has_track
                                 && latest_snapshot.is_playing
-                                && !latest_snapshot.large_image_url.trim().is_empty(),
+                                && activity_has_large_image(&latest_snapshot, defaults, client_id),
                         );
                         status_out.store(status as u8, Ordering::Release);
                         dirty = false;
@@ -879,6 +970,153 @@ mod tests {
     }
 
     #[test]
+    fn standard_and_eclipse_defaults_send_scoped_ids_and_asset_keys_over_fake_ipc() {
+        let defaults = [STANDARD_DISCORD_RPC_DEFAULTS, ECLIPSE_DISCORD_RPC_DEFAULTS];
+        assert_ne!(defaults[0].client_id, defaults[1].client_id);
+        assert_eq!(
+            resolve_discord_client_id_with_default("", None, defaults[0].client_id),
+            Some(defaults[0].client_id.to_owned())
+        );
+        assert_eq!(
+            resolve_discord_client_id_with_default("", None, defaults[1].client_id),
+            Some(defaults[1].client_id.to_owned())
+        );
+        assert_eq!(
+            resolve_discord_client_id_with_default(
+                "123456789012345678",
+                Some("987654321098765432"),
+                defaults[1].client_id,
+            ),
+            Some("123456789012345678".to_owned())
+        );
+
+        let snapshot = DiscordActivitySnapshot {
+            has_track: true,
+            is_playing: true,
+            title: "Listening".to_owned(),
+            artist: "Lunaria".to_owned(),
+            ..DiscordActivitySnapshot::default()
+        };
+
+        for app in defaults {
+            let handshake = build_handshake_payload(app.client_id);
+            let mut handshake_stream = MockIpcStream::replying_with(&json!({"evt": "READY"}));
+            send_ipc_frame(&mut handshake_stream, DISCORD_OP_HANDSHAKE, &handshake)
+                .expect("send fake handshake");
+            let (opcode, sent_handshake, consumed) =
+                decode_ipc_frame(&handshake_stream.sent).expect("decode fake handshake");
+            assert_eq!(opcode, DISCORD_OP_HANDSHAKE);
+            assert_eq!(consumed, handshake_stream.sent.len());
+            assert_eq!(sent_handshake["client_id"], app.client_id);
+
+            let nonce = format!("activity-{}", app.client_id);
+            let activity = build_set_activity_payload_for_app(
+                42,
+                &nonce,
+                &snapshot,
+                1_700_000_030,
+                app,
+                app.client_id,
+            );
+            let reply = json!({"cmd": "SET_ACTIVITY", "data": {}, "nonce": nonce});
+            let mut activity_stream = MockIpcStream::replying_with(&reply);
+            send_ipc_frame(&mut activity_stream, DISCORD_OP_FRAME, &activity)
+                .expect("send fake activity");
+            let (opcode, sent_activity, consumed) =
+                decode_ipc_frame(&activity_stream.sent).expect("decode fake activity");
+            assert_eq!(opcode, DISCORD_OP_FRAME);
+            assert_eq!(consumed, activity_stream.sent.len());
+            assert_eq!(sent_activity["cmd"], "SET_ACTIVITY");
+            assert_eq!(
+                sent_activity["args"]["activity"]["assets"]["large_image"],
+                app.large_image_asset_key
+            );
+            match app.small_image_asset_key {
+                Some(key) => assert_eq!(
+                    sent_activity["args"]["activity"]["assets"]["small_image"],
+                    key
+                ),
+                None => assert!(
+                    sent_activity
+                        .pointer("/args/activity/assets/small_image")
+                        .is_none()
+                ),
+            }
+        }
+    }
+
+    #[test]
+    fn custom_application_uses_its_own_image_scope_and_keeps_manual_urls() {
+        let custom_id = "123456789012345678";
+        let defaults = STANDARD_DISCORD_RPC_DEFAULTS;
+        let snapshot = DiscordActivitySnapshot {
+            has_track: true,
+            is_playing: true,
+            ..DiscordActivitySnapshot::default()
+        };
+
+        let default_image = build_set_activity_payload_for_app(
+            42,
+            "custom-default",
+            &snapshot,
+            1_700_000_030,
+            defaults,
+            custom_id,
+        );
+        assert!(
+            default_image
+                .pointer("/args/activity/assets/large_image")
+                .is_none()
+        );
+        assert!(
+            default_image
+                .pointer("/args/activity/assets/small_image")
+                .is_none()
+        );
+
+        let manual_url = "https://cdn.example.org/custom-art.png";
+        let builtin_snapshot = DiscordActivitySnapshot {
+            large_image_url: manual_url.to_owned(),
+            ..snapshot.clone()
+        };
+        let builtin_image = build_set_activity_payload_for_app(
+            42,
+            "builtin-url",
+            &builtin_snapshot,
+            1_700_000_030,
+            defaults,
+            defaults.client_id,
+        );
+        assert_eq!(
+            builtin_image["args"]["activity"]["assets"]["large_image"],
+            manual_url
+        );
+
+        let custom_snapshot = DiscordActivitySnapshot {
+            large_image_url: manual_url.to_owned(),
+            ..snapshot
+        };
+        let manual_image = build_set_activity_payload_for_app(
+            42,
+            "custom-url",
+            &custom_snapshot,
+            1_700_000_030,
+            defaults,
+            custom_id,
+        );
+        let reply = json!({"cmd": "SET_ACTIVITY", "data": {}, "nonce": "custom-url"});
+        let mut stream = MockIpcStream::replying_with(&reply);
+        send_ipc_frame(&mut stream, DISCORD_OP_FRAME, &manual_image)
+            .expect("send custom image over fake IPC");
+        let (_, sent_activity, _) =
+            decode_ipc_frame(&stream.sent).expect("decode custom image frame");
+        assert_eq!(
+            sent_activity["args"]["activity"]["assets"]["large_image"],
+            manual_url
+        );
+    }
+
+    #[test]
     fn send_ipc_frame_preserves_external_asset_url_and_checks_response() {
         let gif_url = "https://media.tenor.com/test/animation.gif";
         let snapshot = DiscordActivitySnapshot {
@@ -954,7 +1192,7 @@ mod tests {
         for url in [
             "https://cdn.example.org/cover.gif",
             "https://images.example.org/art/front.webp?size=large",
-            "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif",
+            "https://cdn.example.org/user-rim.gif",
             "https://i.giphy.com/abc123.gif",
             "https://media2.giphy.com/media/abc123/giphy.gif",
             "https://media1.tenor.com/m/abc123/cat.gif",
@@ -994,7 +1232,7 @@ mod tests {
     }
 
     #[test]
-    fn blank_or_invalid_activity_image_uses_logo_asset() {
+    fn blank_or_invalid_activity_image_uses_mascot_asset() {
         for image_url in [
             "",
             "https://example.org/share/page",
@@ -1009,7 +1247,7 @@ mod tests {
             let payload = build_set_activity_payload(42, "test", &snapshot, 1_700_000_030);
             assert_eq!(
                 payload["args"]["activity"]["assets"]["large_image"],
-                "lunaria_logo"
+                "lunaria_mascot_listening"
             );
             assert_eq!(payload["args"]["activity"]["assets"]["small_image"], "play");
         }

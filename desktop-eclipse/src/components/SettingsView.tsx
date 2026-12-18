@@ -41,9 +41,6 @@ import type {
   UpdateSettingsPayload,
 } from "@/types/eclipse";
 
-const LUNARIA_ECLIPSE_GIF_URL =
-  "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif";
-
 interface SettingsViewProps {
   settings: SettingsDto;
   host: HostTelemetryDto;
@@ -722,7 +719,7 @@ export function SettingsView({
                       type="text"
                       value={clientIdInput}
                       onChange={(e) => setClientIdInput(e.target.value)}
-                      placeholder="Default Lunaria App ID"
+                      placeholder="Default Eclipse App ID"
                       aria-label="Custom Discord Client ID"
                       aria-invalid={!clientIdIsValid}
                       inputMode="numeric"
@@ -763,7 +760,7 @@ export function SettingsView({
                   className="space-y-1.5"
                 >
                   <label className="block text-[11px] text-[var(--text-muted)]">
-                    Discord Large Image URL (blank uses built-in artwork)
+                    Discord Large Image URL (blank uses mascot with built-in App ID)
                   </label>
                   <input
                     type="url"
@@ -783,22 +780,6 @@ export function SettingsView({
                     >
                       Save artwork URL
                     </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setLargeImageUrlInput(LUNARIA_ECLIPSE_GIF_URL);
-                        onUpdateSettings({
-                          discord_large_image_url: LUNARIA_ECLIPSE_GIF_URL,
-                        });
-                      }}
-                      disabled={
-                        settings.discord_large_image_url === LUNARIA_ECLIPSE_GIF_URL
-                      }
-                    >
-                      Use Lunaria Eclipse GIF
-                    </Button>
                     {settings.discord_large_image_url && (
                       <Button
                         type="button"
@@ -816,9 +797,12 @@ export function SettingsView({
                   <p id="discord-image-url-help" className="text-[11px] text-[var(--text-muted)]">
                     {largeImageUrlError || "Use a public direct image URL. Lunaria sends its URL over local IPC; it does not fetch user-provided URLs."}
                   </p>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    The built-in rim GIF preset is unavailable because Discord app assets are static. With a non-default App ID and no URL, Lunaria omits the image because the mascot key belongs to the built-in Eclipse app.
+                  </p>
                   {hasSignedDiscordAttachmentUrl && (
                     <p className="text-[11px] leading-relaxed text-amber-200/80" role="note">
-                      Discord attachment links expire. Lunaria sends the CDN path without its signature parameters. If the image stays blank, use the built-in GIF or a stable public image URL.
+                      Discord attachment links expire. Lunaria sends the CDN path without its signature parameters. If the image stays blank, clear the custom App ID or save a stable public image URL.
                     </p>
                   )}
                 </form>
