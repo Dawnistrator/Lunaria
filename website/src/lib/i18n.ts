@@ -408,7 +408,7 @@ const en = {
     backHome: "Back to Lunaria home",
     title: "Privacy Policy",
     subtitle: "Your library stays on your device. The only online feature is optional and off by default.",
-    updated: "Effective with Android v1.1.0, Windows win-v1.0.0+, and Lunaria Eclipse for Windows 1.2.0",
+    updated: "Effective with Android v1.1.0, Windows win-v1.0.0+, and Lunaria Eclipse for Windows 1.3.0",
     sections: [
       {
         heading: "1. Internet Access",
@@ -801,7 +801,7 @@ const id: Copy = {
     backHome: "Kembali ke beranda Lunaria",
     title: "Kebijakan Privasi",
     subtitle: "Koleksi Anda tetap di perangkat. Satu-satunya fitur online bersifat opsional dan mati secara default.",
-    updated: "Berlaku untuk Android v1.1.0, Windows win-v1.0.0+, dan Lunaria Eclipse untuk Windows 1.2.0",
+    updated: "Berlaku untuk Android v1.1.0, Windows win-v1.0.0+, dan Lunaria Eclipse untuk Windows 1.3.0",
     sections: [
       {
         heading: "1. Akses Internet",
