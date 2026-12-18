@@ -3,7 +3,8 @@ export type RepeatMode = "Off" | "All" | "One";
 export type StartView = "home" | "library";
 
 export type TrackRowDensity = "comfortable" | "compact";
-export type StreamOverlayStyle = "card" | "vinyl" | "bar";
+export type StreamOverlayStyle = "card" | "vinyl" | "bar" | "lyrics";
+export type StreamOverlayPanelColor = "theme" | "cover" | "custom";
 
 export type AudioOutputMode = "DspFloat32" | "PuristDirectBitPerfect";
 
@@ -210,6 +211,15 @@ export interface SettingsDto {
   stream_overlay_enabled: boolean;
   stream_overlay_hide_when_paused: boolean;
   stream_overlay_accent_hex: string;
+  stream_overlay_new_songs_only: boolean;
+  stream_overlay_new_song_seconds: number;
+  stream_overlay_show_next: boolean;
+  stream_overlay_light_theme: boolean;
+  stream_overlay_panel_color: StreamOverlayPanelColor;
+  stream_overlay_panel_hex: string;
+  stream_overlay_panel_opacity: number;
+  stream_overlay_show_cover: boolean;
+  stream_overlay_show_progress: boolean;
   excluded_folders: string[];
 }
 
@@ -233,6 +243,15 @@ export interface UpdateSettingsPayload {
   stream_overlay_enabled?: boolean;
   stream_overlay_hide_when_paused?: boolean;
   stream_overlay_accent_hex?: string;
+  stream_overlay_new_songs_only?: boolean;
+  stream_overlay_new_song_seconds?: number;
+  stream_overlay_show_next?: boolean;
+  stream_overlay_light_theme?: boolean;
+  stream_overlay_panel_color?: StreamOverlayPanelColor;
+  stream_overlay_panel_hex?: string;
+  stream_overlay_panel_opacity?: number;
+  stream_overlay_show_cover?: boolean;
+  stream_overlay_show_progress?: boolean;
 }
 
 export interface LyricWordDto {

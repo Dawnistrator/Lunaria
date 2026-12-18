@@ -29,9 +29,14 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::artwork_lookup::PublicCoverLookup;
 use crate::backdrop::{EclipsePalette, extract_eclipse_palette};
-use crate::stream_overlay::{NowPlaying, OVERLAY_PORT, StreamOverlay, overlay_accent};
+use crate::stream_overlay::{
+    NextSong, NowPlaying, OVERLAY_DESIGNS, OVERLAY_PORT, OverlayLook, OverlayOptions, PanelSource,
+    StreamOverlay, overlay_accent, overlay_panel,
+};
 
 const ECLIPSE_UI_PREFS_FILE: &str = "eclipse_ui.json";
+/// The first color offered when the user picks their own overlay panel color.
+const DEFAULT_OVERLAY_PANEL_HEX: &str = "#2a2340";
 /// Vinyl artwork shown in Discord when no custom image is saved.
 const ECLIPSE_DISCORD_IMAGE_URL: &str = "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif";
 const COVER_LOOKUP_OFF_LABEL: &str = "Album cover: lookup is off";
@@ -217,6 +222,15 @@ pub struct SettingsDto {
     pub stream_overlay_enabled: bool,
     pub stream_overlay_hide_when_paused: bool,
     pub stream_overlay_accent_hex: String,
+    pub stream_overlay_new_songs_only: bool,
+    pub stream_overlay_new_song_seconds: u32,
+    pub stream_overlay_show_next: bool,
+    pub stream_overlay_light_theme: bool,
+    pub stream_overlay_panel_color: String,
+    pub stream_overlay_panel_hex: String,
+    pub stream_overlay_panel_opacity: u8,
+    pub stream_overlay_show_cover: bool,
+    pub stream_overlay_show_progress: bool,
     pub excluded_folders: Vec<String>,
 }
 
@@ -241,6 +255,15 @@ pub struct UpdateSettingsPayload {
     pub stream_overlay_enabled: Option<bool>,
     pub stream_overlay_hide_when_paused: Option<bool>,
     pub stream_overlay_accent_hex: Option<String>,
+    pub stream_overlay_new_songs_only: Option<bool>,
+    pub stream_overlay_new_song_seconds: Option<u32>,
+    pub stream_overlay_show_next: Option<bool>,
+    pub stream_overlay_light_theme: Option<bool>,
+    pub stream_overlay_panel_color: Option<String>,
+    pub stream_overlay_panel_hex: Option<String>,
+    pub stream_overlay_panel_opacity: Option<u8>,
+    pub stream_overlay_show_cover: Option<bool>,
+    pub stream_overlay_show_progress: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -333,11 +356,24 @@ pub struct EclipseUiPrefs {
     pub stream_overlay_hide_when_paused: bool,
     /// Empty when the overlay takes its accent from the album cover.
     pub stream_overlay_accent_hex: String,
+    /// Show the overlay only for a few seconds after a song starts.
+    pub stream_overlay_new_songs_only: bool,
+    pub stream_overlay_new_song_seconds: u32,
+    pub stream_overlay_show_next: bool,
+    pub stream_overlay_light_theme: bool,
+    /// `theme`, `cover`, or `custom`.
+    pub stream_overlay_panel_color: String,
+    /// The panel color for `custom`. Kept when another source is chosen.
+    pub stream_overlay_panel_hex: String,
+    pub stream_overlay_panel_opacity: u8,
+    pub stream_overlay_show_cover: bool,
+    pub stream_overlay_show_progress: bool,
     pub device_eq_profiles: Vec<DeviceEqProfile>,
 }
 
 impl Default for EclipseUiPrefs {
     fn default() -> Self {
+        let overlay_look = OverlayLook::default();
         Self {
             ambient_glow_enabled: true,
             fallback_accent_hex: "#827c8c".to_owned(),
@@ -354,8 +390,57 @@ impl Default for EclipseUiPrefs {
             stream_overlay_enabled: false,
             stream_overlay_hide_when_paused: true,
             stream_overlay_accent_hex: String::new(),
+            stream_overlay_new_songs_only: false,
+            stream_overlay_new_song_seconds: 8,
+            stream_overlay_show_next: false,
+            stream_overlay_light_theme: false,
+            stream_overlay_panel_color: "theme".to_owned(),
+            stream_overlay_panel_hex: DEFAULT_OVERLAY_PANEL_HEX.to_owned(),
+            stream_overlay_panel_opacity: overlay_look.panel_opacity,
+            stream_overlay_show_cover: overlay_look.show_cover,
+            stream_overlay_show_progress: overlay_look.show_progress,
             device_eq_profiles: Vec::new(),
         }
+    }
+}
+
+impl EclipseUiPrefs {
+    fn overlay_options(&self) -> OverlayOptions {
+        OverlayOptions {
+            look: OverlayLook {
+                panel: overlay_panel(
+                    self.overlay_panel_source(),
+                    self.stream_overlay_light_theme,
+                    None,
+                ),
+                panel_opacity: self.stream_overlay_panel_opacity.min(100),
+                show_cover: self.stream_overlay_show_cover,
+                show_progress: self.stream_overlay_show_progress,
+            },
+            new_song_duration: self
+                .stream_overlay_new_songs_only
+                .then(|| clamp_new_song_seconds(self.stream_overlay_new_song_seconds))
+                .map(|seconds| Duration::from_secs(u64::from(seconds))),
+        }
+    }
+
+    fn overlay_panel_source(&self) -> PanelSource {
+        PanelSource::from_setting(
+            &self.stream_overlay_panel_color,
+            &self.stream_overlay_panel_hex,
+        )
+    }
+}
+
+fn clamp_new_song_seconds(seconds: u32) -> u32 {
+    seconds.clamp(3, 30)
+}
+
+fn normalize_panel_color(source: &str) -> &'static str {
+    match source.trim().to_ascii_lowercase().as_str() {
+        "cover" => "cover",
+        "custom" => "custom",
+        _ => "theme",
     }
 }
 
@@ -655,6 +740,16 @@ impl EclipseBackend {
         st.tracks.iter().find(|t| t.id.0 == active_id).cloned()
     }
 
+    /// The track that plays when `current` ends, or `None` if playback stops or repeats it.
+    fn next_track_locked(st: &mut AppRuntimeState, current: Option<&Track>) -> Option<Track> {
+        let next_id = peek_queue_next(st, true).and_then(|idx| st.queue_ids.get(idx).copied())?;
+        st.tracks
+            .iter()
+            .find(|track| track.id.0 == next_id)
+            .filter(|track| current.is_none_or(|current| current.id != track.id))
+            .cloned()
+    }
+
     fn sync_dsp_for_active_track(&self) {
         let Ok(st) = self.state.lock() else {
             return;
@@ -758,11 +853,7 @@ impl EclipseBackend {
                 .lock()
                 .map_err(|_| "state lock poisoned".to_owned())?;
             let curr = Self::current_track_locked(&st);
-            let next = peek_queue_next(&mut st, true)
-                .and_then(|idx| st.queue_ids.get(idx).copied())
-                .and_then(|id| st.tracks.iter().find(|t| t.id.0 == id).cloned());
-            let next =
-                next.filter(|track| curr.as_ref().is_none_or(|current| current.id != track.id));
+            let next = Self::next_track_locked(&mut st, curr.as_ref());
             (curr, next)
         };
 
@@ -791,10 +882,7 @@ impl EclipseBackend {
     fn refresh_queued_next(&self) {
         let next = self.state.lock().ok().and_then(|mut st| {
             let current = Self::current_track_locked(&st);
-            peek_queue_next(&mut st, true)
-                .and_then(|idx| st.queue_ids.get(idx).copied())
-                .and_then(|id| st.tracks.iter().find(|track| track.id.0 == id).cloned())
-                .filter(|track| current.as_ref().is_none_or(|active| active.id != track.id))
+            Self::next_track_locked(&mut st, current.as_ref())
         });
         let _ = self.engine.queue_next(next.as_ref().map(track_to_request));
     }
@@ -1127,19 +1215,28 @@ impl EclipseBackend {
 
     /// Starts or stops the streaming overlay to match Settings and gives it the current song.
     fn update_stream_overlay(&self, current_track: Option<&Track>, telemetry: &PlaybackTelemetry) {
-        let Some((enabled, hide_when_paused, custom_accent, fallback_accent)) =
-            self.state.lock().ok().map(|st| {
-                (
-                    st.ui_prefs.stream_overlay_enabled,
-                    st.ui_prefs.stream_overlay_hide_when_paused,
-                    st.ui_prefs.stream_overlay_accent_hex.clone(),
-                    st.ui_prefs.fallback_accent_hex.clone(),
-                )
-            })
-        else {
+        let Ok(mut st) = self.state.lock() else {
             return;
         };
+        let enabled = st.ui_prefs.stream_overlay_enabled;
+        let hide_when_paused = st.ui_prefs.stream_overlay_hide_when_paused;
+        let options = st.ui_prefs.overlay_options();
+        let panel_source = st.ui_prefs.overlay_panel_source();
+        let light_theme = st.ui_prefs.stream_overlay_light_theme;
+        let custom_accent = st.ui_prefs.stream_overlay_accent_hex.clone();
+        let fallback_accent = st.ui_prefs.fallback_accent_hex.clone();
+        let next = if enabled && st.ui_prefs.stream_overlay_show_next {
+            Self::next_track_locked(&mut st, current_track).map(|track| NextSong {
+                title: track.title,
+                artist: track.artist,
+            })
+        } else {
+            None
+        };
+        drop(st);
+
         self.overlay.sync(enabled);
+        self.overlay.set_options(options);
         let is_playing = telemetry.status == PlaybackStatus::Playing;
         let is_paused = telemetry.status == PlaybackStatus::Paused;
         let song = current_track
@@ -1154,11 +1251,20 @@ impl EclipseBackend {
                 let cover_color = track
                     .seed_color_argb
                     .filter(|_| track.artwork_hash.is_some());
+                let panel = overlay_panel(panel_source, light_theme, cover_color);
                 NowPlaying {
+                    track_id: track.id.0,
+                    file_path: PathBuf::from(&track.file_path),
                     title: track.title.clone(),
                     artist: track.artist.clone(),
                     artwork_hash: track.artwork_hash.clone(),
-                    accent_hex: overlay_accent(&custom_accent, cover_color, &fallback_accent),
+                    accent_hex: overlay_accent(
+                        &custom_accent,
+                        cover_color,
+                        &fallback_accent,
+                        panel.is_light,
+                    ),
+                    panel,
                     is_playing,
                     position_ms: if engine_is_on_track {
                         telemetry.position_ms
@@ -1171,6 +1277,7 @@ impl EclipseBackend {
                         track.duration_ms
                     },
                     speed: telemetry.speed,
+                    next,
                 }
             });
         self.overlay.show(song);
@@ -1295,6 +1402,15 @@ impl EclipseBackend {
             stream_overlay_enabled: st.ui_prefs.stream_overlay_enabled,
             stream_overlay_hide_when_paused: st.ui_prefs.stream_overlay_hide_when_paused,
             stream_overlay_accent_hex: st.ui_prefs.stream_overlay_accent_hex.clone(),
+            stream_overlay_new_songs_only: st.ui_prefs.stream_overlay_new_songs_only,
+            stream_overlay_new_song_seconds: st.ui_prefs.stream_overlay_new_song_seconds,
+            stream_overlay_show_next: st.ui_prefs.stream_overlay_show_next,
+            stream_overlay_light_theme: st.ui_prefs.stream_overlay_light_theme,
+            stream_overlay_panel_color: st.ui_prefs.stream_overlay_panel_color.clone(),
+            stream_overlay_panel_hex: st.ui_prefs.stream_overlay_panel_hex.clone(),
+            stream_overlay_panel_opacity: st.ui_prefs.stream_overlay_panel_opacity,
+            stream_overlay_show_cover: st.ui_prefs.stream_overlay_show_cover,
+            stream_overlay_show_progress: st.ui_prefs.stream_overlay_show_progress,
             excluded_folders: st.prefs.folder_filter.excluded_folders.clone(),
         };
 
@@ -2504,6 +2620,35 @@ pub fn update_settings(
         {
             st.ui_prefs.stream_overlay_accent_hex = hex.trim().to_ascii_lowercase();
         }
+        if let Some(v) = patch.stream_overlay_new_songs_only {
+            st.ui_prefs.stream_overlay_new_songs_only = v;
+        }
+        if let Some(seconds) = patch.stream_overlay_new_song_seconds {
+            st.ui_prefs.stream_overlay_new_song_seconds = clamp_new_song_seconds(seconds);
+        }
+        if let Some(v) = patch.stream_overlay_show_next {
+            st.ui_prefs.stream_overlay_show_next = v;
+        }
+        if let Some(v) = patch.stream_overlay_light_theme {
+            st.ui_prefs.stream_overlay_light_theme = v;
+        }
+        if let Some(source) = patch.stream_overlay_panel_color {
+            st.ui_prefs.stream_overlay_panel_color = normalize_panel_color(&source).to_owned();
+        }
+        if let Some(hex) = patch.stream_overlay_panel_hex
+            && is_valid_hex_color(&hex)
+        {
+            st.ui_prefs.stream_overlay_panel_hex = hex.trim().to_ascii_lowercase();
+        }
+        if let Some(percent) = patch.stream_overlay_panel_opacity {
+            st.ui_prefs.stream_overlay_panel_opacity = percent.min(100);
+        }
+        if let Some(v) = patch.stream_overlay_show_cover {
+            st.ui_prefs.stream_overlay_show_cover = v;
+        }
+        if let Some(v) = patch.stream_overlay_show_progress {
+            st.ui_prefs.stream_overlay_show_progress = v;
+        }
     }
 
     if let Some(enabled) = patch.stream_overlay_enabled {
@@ -2633,7 +2778,7 @@ pub fn open_data_folder(state: State<'_, Arc<EclipseBackend>>) -> Result<(), Str
 /// Opens one of the overlay designs in the default browser.
 #[tauri::command]
 pub fn open_stream_overlay_preview(style: String) -> Result<(), String> {
-    if !matches!(style.as_str(), "card" | "vinyl" | "bar") {
+    if !OVERLAY_DESIGNS.contains(&style.as_str()) {
         return Err(format!("Unknown overlay design: {style}"));
     }
     std::process::Command::new("explorer.exe")
@@ -2723,6 +2868,7 @@ pub fn quit_app(app: AppHandle, state: State<'_, Arc<EclipseBackend>>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::stream_overlay::PanelColor;
     use lunaria_model::{AlbumId, EqualizerSettings};
 
     #[test]
@@ -2945,6 +3091,63 @@ mod tests {
             !parsed.discord_cover_art_lookup_enabled,
             "cover lookup must stay off until the user enables it"
         );
+        assert!(!parsed.stream_overlay_show_next);
+        assert_eq!(
+            parsed.overlay_options(),
+            OverlayOptions::default(),
+            "the overlay looks the same after an update"
+        );
+    }
+
+    #[test]
+    fn overlay_options_follow_the_saved_settings() {
+        let options_for = |new_songs_only, seconds| {
+            EclipseUiPrefs {
+                stream_overlay_new_songs_only: new_songs_only,
+                stream_overlay_new_song_seconds: seconds,
+                stream_overlay_panel_opacity: 250,
+                stream_overlay_light_theme: true,
+                ..EclipseUiPrefs::default()
+            }
+            .overlay_options()
+        };
+        let options = options_for(true, 12);
+        assert_eq!(options.new_song_duration, Some(Duration::from_secs(12)));
+        assert_eq!(options.look.panel_opacity, 100);
+        assert_eq!(options.look.panel, PanelColor::LIGHT);
+        assert_eq!(
+            options_for(true, 0).new_song_duration,
+            Some(Duration::from_secs(3))
+        );
+        assert_eq!(options_for(false, 12).new_song_duration, None);
+    }
+
+    #[test]
+    fn overlay_panel_follows_the_saved_color() {
+        let prefs_with = |source: &str, hex: &str| EclipseUiPrefs {
+            stream_overlay_panel_color: source.to_owned(),
+            stream_overlay_panel_hex: hex.to_owned(),
+            ..EclipseUiPrefs::default()
+        };
+        assert_eq!(
+            prefs_with("custom", "#f5c518").overlay_options().look.panel,
+            PanelColor {
+                rgb: [0xF5, 0xC5, 0x18],
+                is_light: true
+            }
+        );
+        assert_eq!(
+            prefs_with("cover", "#f5c518").overlay_options().look.panel,
+            PanelColor::DARK,
+            "nothing is playing, so there is no cover"
+        );
+        assert_eq!(
+            EclipseUiPrefs::default().overlay_panel_source(),
+            PanelSource::Theme
+        );
+        assert_eq!(normalize_panel_color(" Cover "), "cover");
+        assert_eq!(normalize_panel_color("custom"), "custom");
+        assert_eq!(normalize_panel_color("rainbow"), "theme");
     }
 
     #[test]

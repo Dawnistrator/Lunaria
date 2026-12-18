@@ -35,13 +35,29 @@
   --height: 17.6;
   --accent: #b9b5c0;
   --progress: 0;
-  --panel: rgb(18 16 22 / 0.94);
-  --surface: #26222a;
+  --panel-opacity: 0.95;
+  --panel-rgb: 18 16 22;
+  --panel: rgb(var(--panel-rgb) / var(--panel-opacity));
   --text: #f2f0f5;
+  /* overlay.js mixes these from the panel and text colors. */
   --muted: #b2acba;
+  --surface: #26222a;
   --track: rgb(242 240 245 / 0.16);
+  --ring: #37323d;
+  /* Keeps text readable on the stream as the panel gets clearer. */
+  --halo: rgb(0 0 0 / calc(0.9 * (1 - var(--panel-opacity))));
   --ease: cubic-bezier(0.2, 0, 0, 1);
   font-size: min(100vw / var(--width), 100vh / var(--height));
+}
+
+:root.is-light {
+  --panel-rgb: 250 249 252;
+  --text: #1c1922;
+  --muted: #5d5766;
+  --surface: #e4e0e9;
+  --track: rgb(28 25 34 / 0.16);
+  --ring: #ece9f0;
+  --halo: rgb(255 255 255 / calc(0.9 * (1 - var(--panel-opacity))));
 }
 
 :root[data-style="vinyl"] {
@@ -52,6 +68,11 @@
 :root[data-style="bar"] {
   --width: 64;
   --height: 6.4;
+}
+
+:root[data-style="lyrics"] {
+  --width: 80;
+  --height: 20;
 }
 
 * {
@@ -75,7 +96,8 @@ body {
 .widget {
   opacity: 0;
   transform: translateY(0.8rem);
-  transition: opacity 240ms var(--ease), transform 240ms var(--ease);
+  transition: opacity 240ms var(--ease), transform 240ms var(--ease), background-color 240ms var(--ease);
+  text-shadow: 0 0 0.2rem var(--halo), 0 0 0.4rem var(--halo), 0 0 1rem var(--halo);
 }
 
 .widget.is-visible {
@@ -84,11 +106,13 @@ body {
 }
 
 .art,
-.details {
+.details,
+[data-scroller] {
   transition: opacity 160ms var(--ease);
 }
 
-.widget.is-changing :is(.art, .details) {
+.widget.is-changing :is(.art, .details),
+[data-scroller].is-changing {
   opacity: 0;
 }
 
@@ -151,6 +175,12 @@ body {
   transform-origin: left;
 }
 
+.no-cover :is(.card, .bar) .art,
+.no-cover .art img,
+.no-progress :is(.timeline, .bar > .track) {
+  display: none;
+}
+
 /* Card */
 
 .card {
@@ -161,7 +191,7 @@ body {
   padding: 1.6rem;
   border-radius: 2.4rem;
   background: var(--panel);
-  box-shadow: 0 0.2rem 1rem rgb(0 0 0 / 0.35);
+  box-shadow: 0 0.2rem 1rem rgb(0 0 0 / calc(0.37 * var(--panel-opacity)));
 }
 
 .card .art {
@@ -174,7 +204,16 @@ body {
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-height: 12rem;
   padding: 0.4rem 0.8rem 0.4rem 0;
+}
+
+.no-cover .card .details {
+  padding-left: 0.8rem;
+}
+
+.no-progress .card .details {
+  justify-content: center;
 }
 
 .card .title {
@@ -236,10 +275,14 @@ body {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: conic-gradient(var(--accent) calc(var(--progress) * 1turn), #37323d 0);
+  background: conic-gradient(var(--accent) calc(var(--progress) * 1turn), var(--ring) 0);
   content: "";
   -webkit-mask-image: radial-gradient(closest-side, transparent calc(100% - 0.6rem), #000 calc(100% - 0.5rem));
   mask-image: radial-gradient(closest-side, transparent calc(100% - 0.6rem), #000 calc(100% - 0.5rem));
+}
+
+.no-progress .record::before {
+  background: var(--ring);
 }
 
 /* Spindle hole */
@@ -269,6 +312,7 @@ body {
   border-radius: 1.6rem;
   background: var(--panel);
   text-align: center;
+  transition: opacity 160ms var(--ease), background-color 240ms var(--ease);
 }
 
 .vinyl .title {
@@ -304,6 +348,10 @@ body {
   background: var(--panel);
 }
 
+.no-cover .bar {
+  padding-left: 1.6rem;
+}
+
 .bar .art {
   width: 3.2rem;
   height: 3.2rem;
@@ -323,6 +371,60 @@ body {
   position: absolute;
   inset: auto 0 0;
   height: 0.3rem;
+}
+
+/* Lyrics */
+
+.lyrics {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.8rem;
+  width: 77.6rem;
+  height: 17.6rem;
+  margin: 1.2rem;
+  padding: 1.6rem 3.2rem;
+  overflow: hidden;
+  border-radius: 2.4rem;
+  background: var(--panel);
+  text-align: center;
+}
+
+.line {
+  font-size: 3.2rem;
+  font-weight: 600;
+  line-height: 4rem;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* Three lines in the space of two */
+.line.is-long {
+  font-size: 2.2rem;
+  line-height: 2.8rem;
+}
+
+.word {
+  color: var(--muted);
+  transition: color 120ms linear;
+}
+
+.word.is-sung {
+  color: var(--text);
+}
+
+.upcoming {
+  flex: none;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 2rem;
+  line-height: 2.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upcoming:empty {
+  display: none;
 }
 
 /* Preview in a normal browser tab */
