@@ -169,6 +169,7 @@ class EclipseMainActivity : ComponentActivity() {
                     onDismissError = viewModel::clearPlaybackError,
                     onSetEqEnabled = viewModel::setEqEnabled,
                     onApplyEqPreset = viewModel::applyEqPreset,
+                    onPreviewBandGain = viewModel::previewEqBandGain,
                     onSetBandGain = viewModel::setEqBandGain,
                     onSetPreamp = viewModel::setEqPreamp,
                     onSetReplayGainMode = viewModel::setReplayGainMode,

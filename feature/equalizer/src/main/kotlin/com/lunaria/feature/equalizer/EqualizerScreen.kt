@@ -58,8 +58,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -469,13 +472,16 @@ private fun DbSliderRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // The slider node carries the name and spoken value, so the visible texts stay out of TalkBack.
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
             softWrap = false,
             color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(68.dp),
+            modifier = Modifier
+                .width(68.dp)
+                .clearAndSetSemantics {},
         )
         Slider(
             state = sliderState,
@@ -489,7 +495,12 @@ private fun DbSliderRow(
             },
             onValueChangeFinished = { onValueCommit(sliderState.value) },
             enabled = enabled,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .semantics {
+                    contentDescription = label
+                    stateDescription = formatDbSpoken(sliderState.value)
+                },
         )
         Text(
             text = formatDbLabel(sliderState.value),
@@ -498,7 +509,9 @@ private fun DbSliderRow(
             softWrap = false,
             textAlign = TextAlign.End,
             color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(72.dp),
+            modifier = Modifier
+                .width(72.dp)
+                .clearAndSetSemantics {},
         )
     }
 }
@@ -529,11 +542,16 @@ private fun BalanceSliderRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("L/R Balance", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "L/R Balance",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
             Text(
                 text = formatBalanceLabel(sliderState.value),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clearAndSetSemantics {},
             )
         }
         Slider(
@@ -546,6 +564,10 @@ private fun BalanceSliderRow(
                 }
             },
             onValueChangeFinished = { onBalanceCommit(sliderState.value) },
+            modifier = Modifier.semantics {
+                contentDescription = "Left and right balance"
+                stateDescription = formatBalanceLabel(sliderState.value)
+            },
         )
     }
 }
@@ -577,12 +599,17 @@ private fun CrossfadeSliderRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Crossfade / Gapless", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "Crossfade / Gapless",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
             val roundedSec = sliderState.value.roundToInt()
             Text(
                 text = if (roundedSec == 0) "Off (Gapless)" else "$roundedSec s",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clearAndSetSemantics {},
             )
         }
         Text(
@@ -594,6 +621,15 @@ private fun CrossfadeSliderRow(
             state = sliderState,
             onValueChange = { raw -> sliderState.value = raw.roundToInt().toFloat() },
             onValueChangeFinished = { onDurationCommit(sliderState.value.roundToInt()) },
+            modifier = Modifier.semantics {
+                val seconds = sliderState.value.roundToInt()
+                contentDescription = "Crossfade"
+                stateDescription = when (seconds) {
+                    0 -> "Off, gapless"
+                    1 -> "1 second"
+                    else -> "$seconds seconds"
+                }
+            },
         )
     }
 }
@@ -607,6 +643,16 @@ private fun formatDbLabel(db: Float): String {
         String.format(Locale.US, "+%.1f dB", clean)
     } else {
         String.format(Locale.US, "%.1f dB", clean)
+    }
+}
+
+private fun formatDbSpoken(db: Float): String {
+    val clean = if (abs(db) < 0.05f) 0f else db
+    val magnitude = String.format(Locale.US, "%.1f", abs(clean))
+    return when {
+        clean > 0f -> "plus $magnitude decibels"
+        clean < 0f -> "minus $magnitude decibels"
+        else -> "0 decibels"
     }
 }
 

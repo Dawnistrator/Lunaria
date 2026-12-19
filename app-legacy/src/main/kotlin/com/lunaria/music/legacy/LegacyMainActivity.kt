@@ -23,6 +23,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -480,6 +481,8 @@ class LegacyMainActivity : ComponentActivity() {
     private fun showEqualizerDialog() {
         val eq = viewModel.equalizerSettings.value
         val pad = dpToPx(20)
+        // Platform Material radio buttons are 32 dp tall; keep each option at least a 48 dp target.
+        val minTouchTarget = dpToPx(48)
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, dpToPx(12), pad, dpToPx(4))
@@ -490,6 +493,7 @@ class LegacyMainActivity : ComponentActivity() {
             setTextColor(ContextCompat.getColor(context, R.color.lunaria_accent))
             textSize = 13f
         }
+        ViewCompat.setAccessibilityHeading(presetHeader, true)
         container.addView(presetHeader)
 
         val presetGroup = RadioGroup(this).apply {
@@ -501,6 +505,7 @@ class LegacyMainActivity : ComponentActivity() {
             id = View.generateViewId()
             setText(R.string.eq_off)
             setTextColor(ContextCompat.getColor(context, R.color.lunaria_text_primary))
+            minHeight = minTouchTarget
             isChecked = !eq.enabled
             setOnClickListener { viewModel.applyEqPreset("Flat", enabled = false) }
         }
@@ -511,6 +516,7 @@ class LegacyMainActivity : ComponentActivity() {
                 id = View.generateViewId()
                 text = preset.name
                 setTextColor(ContextCompat.getColor(context, R.color.lunaria_text_primary))
+                minHeight = minTouchTarget
                 isChecked = eq.enabled && eq.activePresetName == preset.name
                 setOnClickListener { viewModel.applyEqPreset(preset.name, enabled = true) }
             }
@@ -523,6 +529,7 @@ class LegacyMainActivity : ComponentActivity() {
             setTextColor(ContextCompat.getColor(context, R.color.lunaria_accent))
             textSize = 13f
         }
+        ViewCompat.setAccessibilityHeading(rgHeader, true)
         container.addView(rgHeader)
 
         val rgGroup = RadioGroup(this).apply {
@@ -540,6 +547,7 @@ class LegacyMainActivity : ComponentActivity() {
                 id = View.generateViewId()
                 setText(labelRes)
                 setTextColor(ContextCompat.getColor(context, R.color.lunaria_text_primary))
+                minHeight = minTouchTarget
                 isChecked = eq.replayGainMode == mode
                 setOnClickListener { viewModel.setReplayGainMode(mode) }
             }

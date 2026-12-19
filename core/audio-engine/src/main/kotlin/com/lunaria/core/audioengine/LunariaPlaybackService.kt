@@ -24,7 +24,6 @@ import com.google.common.util.concurrent.SettableFuture
 import com.lunaria.core.database.preferences.LunariaPreferencesDataSource
 import com.lunaria.core.database.repository.LocalMusicRepository
 import com.lunaria.core.model.AudioOutputMode
-import com.lunaria.core.model.DeviceEqProfile
 import com.lunaria.core.model.EqualizerSettings
 import com.lunaria.core.model.PersistedQueueState
 import com.lunaria.core.model.RepeatMode
@@ -83,7 +82,7 @@ class LunariaPlaybackService : MediaLibraryService() {
     private var queueRestoreComplete: Boolean = false
     private var isApplyingRestoredQueue: Boolean = false
     private var lastQueuePersistElapsedMs: Long = 0L
-    private var lastAppliedRouteKey: String? = null
+    private val deviceEqRouteSwitcher = DeviceEqRouteSwitcher()
 
     private val analyticsListener = object : AnalyticsListener {
         override fun onAudioDecoderInitialized(
@@ -397,25 +396,13 @@ class LunariaPlaybackService : MediaLibraryService() {
             deps.usbBitPerfectManager().routeSnapshot
                 .distinctUntilChanged { old, new -> old.capabilities == new.capabilities }
                 .collect { route ->
-                    val routeKey = DeviceEqProfile.normalizeDeviceKey(route.capabilities.activeOutputSummary)
-                    if (routeKey.isNotEmpty() &&
-                        !routeKey.startsWith("detecting audio output") &&
-                        routeKey != lastAppliedRouteKey
-                    ) {
-                        lastAppliedRouteKey = routeKey
-                        val profile = deps.preferencesDataSource().preferences.first().deviceEqProfiles[routeKey]
-                        if (profile != null) {
-                            deps.preferencesDataSource().updateEqualizer { current ->
-                                current.copy(
-                                    enabled = profile.enabled,
-                                    activePresetName = profile.presetName,
-                                    bandGainsDb = profile.normalizedBandGains(),
-                                    preampDb = profile.preampDb,
-                                    replayGainMode = profile.replayGainMode,
-                                )
-                            }
-                            deps.signalPathTracker().emitNotice("Applied EQ profile for ${profile.displayName}")
-                        }
+                    val profile = deviceEqRouteSwitcher.onRouteChanged(
+                        outputLabel = route.capabilities.activeOutputSummary,
+                        profiles = deps.preferencesDataSource().preferences.first().deviceEqProfiles,
+                    )
+                    if (profile != null) {
+                        deps.preferencesDataSource().updateEqualizer(profile::applyTo)
+                        deps.signalPathTracker().emitNotice("Applied EQ profile for ${profile.displayName}")
                     }
 
                     val resolved = resolveTrackAsync(mediaSession?.player?.currentMediaItem)

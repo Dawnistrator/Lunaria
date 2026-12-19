@@ -10,7 +10,9 @@ import com.lunaria.core.model.FolderSummary
 import com.lunaria.core.model.ParsedLyrics
 import com.lunaria.core.model.Track
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 enum class EclipseDockTab {
     LIBRARY,
@@ -142,4 +144,40 @@ object EclipseLibraryHelpers {
             freqHz to gainDb
         }
     }
+
+    /** Fader readout: whole dB values stay compact ("+3", "0"), half steps keep their decimal ("+3.5"). */
+    fun formatFaderDb(gainDb: Float): String {
+        val halfSteps = (gainDb * 2f).roundToInt()
+        if (halfSteps == 0) return "0"
+        val sign = if (halfSteps > 0) "+" else "-"
+        val magnitude = abs(halfSteps)
+        return if (magnitude % 2 == 0) "$sign${magnitude / 2}" else "$sign${magnitude / 2}.5"
+    }
+
+    /** Spoken fader value, e.g. "plus 3.5 decibels". */
+    fun describeFaderDb(gainDb: Float): String {
+        val halfSteps = (gainDb * 2f).roundToInt()
+        if (halfSteps == 0) return "0 decibels"
+        val magnitude = abs(halfSteps)
+        val number = if (magnitude % 2 == 0) "${magnitude / 2}" else "${magnitude / 2}.5"
+        return if (halfSteps > 0) "plus $number decibels" else "minus $number decibels"
+    }
+
+    /**
+     * Maps a touch [y] inside a fader of [heightPx] to a gain snapped to 0.5 dB. [trackInsetPx] is the
+     * empty space drawn above and below the track, so the value under the finger matches the thumb.
+     */
+    fun faderGainFromY(
+        y: Float,
+        heightPx: Float,
+        trackInsetPx: Float,
+        minDb: Float = EqualizerSettings.MIN_GAIN_DB,
+        maxDb: Float = EqualizerSettings.MAX_GAIN_DB,
+    ): Float {
+        val usable = (heightPx - trackInsetPx * 2f).coerceAtLeast(1f)
+        val norm = (1f - (y - trackInsetPx) / usable).coerceIn(0f, 1f)
+        return snapHalfDb(minDb + norm * (maxDb - minDb)).coerceIn(minDb, maxDb)
+    }
+
+    fun snapHalfDb(gainDb: Float): Float = (gainDb * 2f).roundToInt() / 2f
 }

@@ -30,10 +30,13 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,16 +62,25 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.lunaria.core.model.EqualizerSettings
 import com.lunaria.music.eclipse.R
@@ -162,6 +174,8 @@ fun EclipsePillTab(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    // Role.Button for pills that run an action; those do not report a selected state.
+    role: Role = Role.Tab,
 ) {
     val colors = Eclipse.colors
     val bg by animateColorAsState(
@@ -194,7 +208,8 @@ fun EclipsePillTab(
             .clip(RoundedCornerShape(14.dp))
             .background(bg)
             .border(1.dp, border, RoundedCornerShape(14.dp))
-            .clickable(interactionSource = interactionSource, indication = null, role = Role.Tab, onClick = onClick)
+            .clickable(interactionSource = interactionSource, indication = null, role = role, onClick = onClick)
+            .then(if (role == Role.Tab) Modifier.semantics { this.selected = selected } else Modifier)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -435,6 +450,7 @@ fun EclipseToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    contentDescription: String? = null,
 ) {
     val colors = Eclipse.colors
     val trackColor by animateColorAsState(
@@ -454,27 +470,42 @@ fun EclipseToggle(
     )
     val interactionSource = remember { MutableInteractionSource() }
 
+    // The 46 x 26 dp track sits inside a 48 dp touch target that also carries the switch state.
     Box(
         modifier = modifier
-            .size(width = 46.dp, height = 26.dp)
-            .clip(CircleShape)
-            .background(trackColor)
-            .border(1.dp, if (checked) colors.accent.copy(alpha = 0.45f) else colors.glassBorderTop, CircleShape)
-            .clickable(
+            .toggleable(
+                value = checked,
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Switch,
-                onClick = { onCheckedChange(!checked) },
-            ),
-        contentAlignment = Alignment.CenterStart,
+                onValueChange = onCheckedChange,
+            )
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                },
+            )
+            .size(48.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .offset { IntOffset(thumbOffset.roundToPx(), 0) }
-                .size(20.dp)
+                .size(width = 46.dp, height = 26.dp)
                 .clip(CircleShape)
-                .background(thumbColor),
-        )
+                .background(trackColor)
+                .border(1.dp, if (checked) colors.accent.copy(alpha = 0.45f) else colors.glassBorderTop, CircleShape),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(thumbOffset.roundToPx(), 0) }
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(thumbColor),
+            )
+        }
     }
 }
 
@@ -534,33 +565,78 @@ fun EclipseBodeCanvas(
 @Composable
 fun EclipseVerticalBandFader(
     freqLabel: String,
+    accessibilityLabel: String,
     gainDb: Float,
     enabled: Boolean,
-    onGainChange: (Float) -> Unit,
+    onGainPreview: (Float) -> Unit,
+    onGainCommit: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = Eclipse.colors
     var heightPx by remember { mutableFloatStateOf(1f) }
-    val clamped = gainDb.coerceIn(EqualizerSettings.MIN_GAIN_DB, EqualizerSettings.MAX_GAIN_DB)
+    // Holds the value under the finger until the persisted setting catches up, so the thumb never
+    // jumps back while DataStore writes the committed gain.
+    var pendingDb by remember { mutableStateOf<Float?>(null) }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(gainDb) {
+        if (!dragging) pendingDb = null
+    }
+    val clamped = (pendingDb ?: gainDb).coerceIn(EqualizerSettings.MIN_GAIN_DB, EqualizerSettings.MAX_GAIN_DB)
+    val trackInset = with(LocalDensity.current) { FADER_TRACK_INSET.toPx() }
 
-    fun updateFromY(y: Float) {
-        val norm = (1f - (y / heightPx)).coerceIn(0f, 1f)
-        val rawDb = EqualizerSettings.MIN_GAIN_DB +
-            norm * (EqualizerSettings.MAX_GAIN_DB - EqualizerSettings.MIN_GAIN_DB)
-        val snapped = (rawDb * 2f).roundToInt() / 2f
-        onGainChange(snapped)
+    fun previewAt(y: Float) {
+        val snapped = EclipseLibraryHelpers.faderGainFromY(y, heightPx, trackInset)
+        if (snapped != pendingDb) {
+            pendingDb = snapped
+            onGainPreview(snapped)
+        }
     }
 
+    fun commitPending() {
+        dragging = false
+        pendingDb?.let(onGainCommit)
+    }
+
+    val readout = EclipseLibraryHelpers.formatFaderDb(clamped)
+    val spokenValue = EclipseLibraryHelpers.describeFaderDb(clamped)
+
     Column(
-        modifier = modifier,
+        modifier = modifier.clearAndSetSemantics {
+            contentDescription = "$accessibilityLabel band"
+            stateDescription = spokenValue
+            progressBarRangeInfo = ProgressBarRangeInfo(
+                current = clamped,
+                range = EqualizerSettings.MIN_GAIN_DB..EqualizerSettings.MAX_GAIN_DB,
+                steps = FADER_STEPS,
+            )
+            if (enabled) {
+                setProgress { target ->
+                    val snapped = EclipseLibraryHelpers.snapHalfDb(target)
+                        .coerceIn(EqualizerSettings.MIN_GAIN_DB, EqualizerSettings.MAX_GAIN_DB)
+                    pendingDb = snapped
+                    onGainCommit(snapped)
+                    true
+                }
+            } else {
+                disabled()
+            }
+        },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        val formattedDb = if (clamped > 0f) "+${clamped.toInt()}" else "${clamped.toInt()}"
+        // Five-character readouts such as "-11.5" drop one point so they fit a 30 dp column.
+        val readoutStyle = if (readout.length >= 5) {
+            Eclipse.type.monoBadge.copy(fontSize = 10.sp)
+        } else {
+            Eclipse.type.monoBadge
+        }
         EclipseText(
-            text = formattedDb,
+            text = readout,
             color = if (enabled && kotlin.math.abs(clamped) >= 0.4f) colors.accent else colors.textMuted,
-            style = Eclipse.type.monoBadge,
+            style = readoutStyle,
+            maxLines = 1,
+            overflow = TextOverflow.Visible,
+            modifier = Modifier.wrapContentWidth(unbounded = true),
         )
 
         Box(
@@ -570,13 +646,23 @@ fun EclipseVerticalBandFader(
                 .onSizeChanged { heightPx = it.height.toFloat().coerceAtLeast(1f) }
                 .pointerInput(enabled) {
                     if (!enabled) return@pointerInput
-                    detectTapGestures { offset -> updateFromY(offset.y) }
+                    detectTapGestures { offset ->
+                        previewAt(offset.y)
+                        commitPending()
+                    }
                 }
                 .pointerInput(enabled) {
                     if (!enabled) return@pointerInput
-                    detectDragGestures { change, _ ->
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            dragging = true
+                            previewAt(offset.y)
+                        },
+                        onDragEnd = { commitPending() },
+                        onDragCancel = { commitPending() },
+                    ) { change, _ ->
                         change.consume()
-                        updateFromY(change.position.y)
+                        previewAt(change.position.y)
                     }
                 },
             contentAlignment = Alignment.Center,
@@ -584,7 +670,7 @@ fun EclipseVerticalBandFader(
             Canvas(modifier = Modifier.fillMaxHeight().width(24.dp)) {
                 val trackW = 4.dp.toPx()
                 val centerX = size.width / 2f
-                val topPad = 8.dp.toPx()
+                val topPad = FADER_TRACK_INSET.toPx()
                 val usableH = (size.height - topPad * 2f).coerceAtLeast(1f)
                 val midY = topPad + usableH / 2f
 
@@ -626,3 +712,8 @@ fun EclipseVerticalBandFader(
         )
     }
 }
+
+private val FADER_TRACK_INSET = 8.dp
+
+// 24 dB in 0.5 dB increments: 49 positions, 47 between the end points.
+private const val FADER_STEPS = 47

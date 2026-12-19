@@ -15,6 +15,37 @@ import org.junit.Test
 class EclipseLibraryHelpersTest {
 
     @Test
+    fun formatFaderDb_keepsHalfDecibelSteps() {
+        // The fader snaps to 0.5 dB, so truncating to whole numbers misreported every half step.
+        assertEquals("0", EclipseLibraryHelpers.formatFaderDb(0f))
+        assertEquals("+0.5", EclipseLibraryHelpers.formatFaderDb(0.5f))
+        assertEquals("-0.5", EclipseLibraryHelpers.formatFaderDb(-0.5f))
+        assertEquals("+3", EclipseLibraryHelpers.formatFaderDb(3f))
+        assertEquals("+3.5", EclipseLibraryHelpers.formatFaderDb(3.5f))
+        assertEquals("-11.5", EclipseLibraryHelpers.formatFaderDb(-11.5f))
+        assertEquals("+12", EclipseLibraryHelpers.formatFaderDb(12f))
+        assertEquals("minus 3.5 decibels", EclipseLibraryHelpers.describeFaderDb(-3.5f))
+        assertEquals("plus 12 decibels", EclipseLibraryHelpers.describeFaderDb(12f))
+        assertEquals("0 decibels", EclipseLibraryHelpers.describeFaderDb(0.1f))
+    }
+
+    @Test
+    fun faderGainFromY_matchesTheDrawnTrackInsteadOfTheWholeBox() {
+        val height = 144f
+        val inset = 8f
+        // Touching the drawn ends of the track gives the end values.
+        assertEquals(12f, EclipseLibraryHelpers.faderGainFromY(inset, height, inset), 0f)
+        assertEquals(-12f, EclipseLibraryHelpers.faderGainFromY(height - inset, height, inset), 0f)
+        assertEquals(0f, EclipseLibraryHelpers.faderGainFromY(height / 2f, height, inset), 0f)
+        // The inset areas clamp instead of extrapolating.
+        assertEquals(12f, EclipseLibraryHelpers.faderGainFromY(0f, height, inset), 0f)
+        assertEquals(-12f, EclipseLibraryHelpers.faderGainFromY(height, height, inset), 0f)
+        // Results land on the 0.5 dB grid.
+        val mid = EclipseLibraryHelpers.faderGainFromY(40f, height, inset)
+        assertEquals(mid, Math.round(mid * 2f) / 2f, 0f)
+    }
+
+    @Test
     fun tracksForDetail_filtersAndSortsAlbumArtistAndFolder() {
         val tracks = listOf(
             sampleTrack(id = 1, title = "B", albumId = 100L, artist = "Nujabes", folder = "Music/LoFi", disc = 1, number = 2),
