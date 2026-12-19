@@ -1001,8 +1001,13 @@ mod tests {
         for app in defaults {
             let handshake = build_handshake_payload(app.client_id);
             let mut handshake_stream = MockIpcStream::replying_with(&json!({"evt": "READY"}));
-            send_ipc_frame(&mut handshake_stream, DISCORD_OP_HANDSHAKE, &handshake)
-                .expect("send fake handshake");
+            assert_eq!(
+                send_ipc_frame(&mut handshake_stream, DISCORD_OP_HANDSHAKE, &handshake)
+                    .expect("send fake handshake"),
+                RpcFrameResult::Accepted {
+                    large_image: RpcLargeImageResult::NotReported,
+                }
+            );
             let (opcode, sent_handshake, consumed) =
                 decode_ipc_frame(&handshake_stream.sent).expect("decode fake handshake");
             assert_eq!(opcode, DISCORD_OP_HANDSHAKE);
@@ -1020,8 +1025,13 @@ mod tests {
             );
             let reply = json!({"cmd": "SET_ACTIVITY", "data": {}, "nonce": nonce});
             let mut activity_stream = MockIpcStream::replying_with(&reply);
-            send_ipc_frame(&mut activity_stream, DISCORD_OP_FRAME, &activity)
-                .expect("send fake activity");
+            assert_eq!(
+                send_ipc_frame(&mut activity_stream, DISCORD_OP_FRAME, &activity)
+                    .expect("send fake activity"),
+                RpcFrameResult::Accepted {
+                    large_image: RpcLargeImageResult::NotReported,
+                }
+            );
             let (opcode, sent_activity, consumed) =
                 decode_ipc_frame(&activity_stream.sent).expect("decode fake activity");
             assert_eq!(opcode, DISCORD_OP_FRAME);
@@ -1106,8 +1116,13 @@ mod tests {
         );
         let reply = json!({"cmd": "SET_ACTIVITY", "data": {}, "nonce": "custom-url"});
         let mut stream = MockIpcStream::replying_with(&reply);
-        send_ipc_frame(&mut stream, DISCORD_OP_FRAME, &manual_image)
-            .expect("send custom image over fake IPC");
+        assert_eq!(
+            send_ipc_frame(&mut stream, DISCORD_OP_FRAME, &manual_image)
+                .expect("send custom image over fake IPC"),
+            RpcFrameResult::Accepted {
+                large_image: RpcLargeImageResult::NotReported,
+            }
+        );
         let (_, sent_activity, _) =
             decode_ipc_frame(&stream.sent).expect("decode custom image frame");
         assert_eq!(
