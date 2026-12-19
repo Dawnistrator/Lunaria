@@ -2188,7 +2188,7 @@ dependencies = [
 
 [[package]]
 name = "lunaria-audio"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "arc-swap",
  "crossbeam-channel",
@@ -2204,7 +2204,7 @@ dependencies = [
 
 [[package]]
 name = "lunaria-db"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "directories",
  "lunaria-model",
@@ -2216,7 +2216,7 @@ dependencies = [
 
 [[package]]
 name = "lunaria-dsp"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "arc-swap",
  "lunaria-model",
@@ -2248,14 +2248,14 @@ dependencies = [
 
 [[package]]
 name = "lunaria-model"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "lunaria-scanner"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "blake3",
  "crossbeam-channel",
@@ -2273,7 +2273,7 @@ dependencies = [
 
 [[package]]
 name = "lunaria-tags"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "blake3",
  "image",
@@ -2288,7 +2288,7 @@ dependencies = [
 
 [[package]]
 name = "lunaria-win"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "crossbeam-channel",
  "serde_json",
