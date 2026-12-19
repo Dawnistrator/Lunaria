@@ -1,5 +1,8 @@
 name: Release Windows
 
+# Lunaria Standard for Windows only. Its version comes from desktop/Cargo.toml.
+# Lunaria Eclipse has its own eclipse-win-v* tags (release-eclipse-windows.yml);
+# "win-*" does not match those because tag filters are anchored at the start.
 on:
   push:
     tags:
@@ -28,10 +31,33 @@ jobs:
         shell: pwsh
 
     steps:
-      - name: Check out repository
+      - name: Check out tagged source
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
+
+      - name: Verify tag matches Standard version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $rawTag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { $env:GITHUB_REF_NAME }
+          if ($rawTag -notmatch '^win-v(?<version>\d+\.\d+\.\d+)$') {
+            throw "Expected a standard Windows tag such as win-v1.1.1; received '$rawTag'."
+          }
+          $tagVersion = $Matches.version
+
+          $standardToml = Get-Content "Cargo.toml" -Raw
+          if ($standardToml -notmatch '(?ms)^\[workspace\.package\]\s*$.*?^version\s*=\s*"(?<v>[^"]+)"') {
+            throw "Could not read [workspace.package] version from desktop/Cargo.toml."
+          }
+          $standardVersion = $Matches.v
+          if ($standardVersion -ne $tagVersion) {
+            throw "Tag $rawTag expects Standard version $tagVersion, but desktop/Cargo.toml has $standardVersion."
+          }
+
+          Write-Host "Standard version $tagVersion matches $rawTag."
 
       - name: Set up MSVC & Windows SDK Environment
         uses: ilammy/msvc-dev-cmd@v1
@@ -95,8 +121,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $rawTag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { $env:GITHUB_REF_NAME }
-          $verNum = $rawTag -replace '^win-v?|^v', ''
-          if (-not $verNum) { $verNum = "1.1.0" }
+          $verNum = $rawTag -replace '^win-v', ''
 
           New-Item -ItemType Directory -Force -Path "release-assets" | Out-Null
           New-Item -ItemType Directory -Force -Path "portable-stage" | Out-Null
@@ -151,6 +176,13 @@ jobs:
         shell: pwsh
 
     steps:
+      # Release notes need the tagged commit and the earlier win-v* tags.
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
       - name: Download Built Windows Assets
         uses: actions/download-artifact@v4
         with:
@@ -159,6 +191,7 @@ jobs:
           path: release-assets
 
       - name: Generate Standard SHA256SUMS & Release Notes
+        id: notes
         env:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
@@ -187,24 +220,39 @@ jobs:
 
           $sourceCommit = (git rev-parse HEAD).Trim()
           if ($LASTEXITCODE -ne 0) { throw "Could not resolve tagged source commit." }
-          $approvedBase = (git rev-parse HEAD^).Trim()
-          if ($LASTEXITCODE -ne 0) { throw "Could not resolve approved application source base." }
+
+          # Notes base: the highest earlier win-vX.Y.Z tag. Eclipse tags are never considered.
+          $standardTags = @(git tag --list "win-v*")
+          if ($LASTEXITCODE -ne 0) { throw "Could not list Standard tags." }
+          $previousTag = $standardTags |
+            Where-Object { $_ -match '^win-v(?<v>\d+\.\d+\.\d+)$' -and [version]$Matches.v -lt [version]$verNum } |
+            Sort-Object { [version]($_ -replace '^win-v', '') } -Descending |
+            Select-Object -First 1
+          if ($previousTag) {
+            $previousCommit = (git rev-list -n 1 $previousTag).Trim()
+            if ($LASTEXITCODE -ne 0) { throw "Could not resolve previous Standard tag $previousTag." }
+            $baseLines = "Previous Standard release: $previousTag ($previousCommit)" + "`n" +
+              "Changes since $previousTag`: https://github.com/$env:GITHUB_REPOSITORY/compare/$previousTag...$rawTag"
+          } else {
+            $baseLines = "Previous Standard release: none (no earlier win-v tag)."
+          }
+          "previous_tag=$previousTag" >> $env:GITHUB_OUTPUT
+
           $notes = @'
           ## Lunaria Standard v__VER__ for Windows
 
           Release source commit: __SOURCE__
-          Approved application source base: __BASE__
-
-          This release includes the approved Discord Rich Presence mascot update.
+          __BASE__
 
           - Installer: Lunaria-v__VER__-windows-x64-setup.exe
           - Portable app: Lunaria-v__VER__-windows-x64-portable.zip
           - Verify both downloads with SHA256SUMS.txt.
           - The per-user installer keeps the existing LOCALAPPDATA Programs Lunaria install and upgrade path.
           - Portable mode keeps its existing portable.flag behavior.
-          '@.Replace('__VER__', $verNum).Replace('__SOURCE__', $sourceCommit).Replace('__BASE__', $approvedBase)
+          '@.Replace('__VER__', $verNum).Replace('__SOURCE__', $sourceCommit).Replace('__BASE__', $baseLines)
           Set-Content -Path "release-notes.md" -Value $notes
           Get-ChildItem "release-assets"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -212,5 +260,6 @@ jobs:
           name: Lunaria Standard ${{ inputs.tag || github.ref_name }}
           body_path: release-notes.md
           generate_release_notes: true
+          previous_tag: ${{ steps.notes.outputs.previous_tag }}
           prerelease: ${{ contains(inputs.tag || github.ref_name, '-alpha') || contains(inputs.tag || github.ref_name, '-beta') || contains(inputs.tag || github.ref_name, '-rc') }}
           files: release-assets/*
