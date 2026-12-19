@@ -3,6 +3,7 @@ package com.lunaria.music.eclipse
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lunaria.core.audioengine.LunariaDspConfigStore
 import com.lunaria.core.audioengine.LunariaPlaybackController
 import com.lunaria.core.audioengine.UsbBitPerfectManager
 import com.lunaria.core.database.preferences.LunariaPreferencesDataSource
@@ -20,6 +21,7 @@ import com.lunaria.core.model.EqualizerSettings
 import com.lunaria.core.model.FolderSummary
 import com.lunaria.core.model.PlaybackState
 import com.lunaria.core.model.ReplayGainMode
+import com.lunaria.core.model.StandardEqFrequenciesHz
 import com.lunaria.core.model.Track
 import com.lunaria.music.eclipse.data.EclipseLyricsUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -45,6 +47,7 @@ class EclipseMainViewModel @Inject constructor(
     private val playbackController: LunariaPlaybackController,
     private val preferencesDataSource: LunariaPreferencesDataSource,
     private val lyricsLoader: LocalLyricsLoader,
+    private val dspConfigStore: LunariaDspConfigStore,
     usbBitPerfectManager: UsbBitPerfectManager,
 ) : ViewModel() {
 
@@ -201,24 +204,35 @@ class EclipseMainViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Live fader feedback: updates the running DSP only. The playback service reads the same
+     * in-process store, so the change is audible on the next audio buffer without a DataStore write.
+     */
+    fun previewEqBandGain(index: Int, gainDb: Float) {
+        if (index !in StandardEqFrequenciesHz.indices) return
+        dspConfigStore.updateEqualizerSettings(bandGainTransform(index, gainDb))
+    }
+
+    /** Persists a band gain once the fader is released, tapped, or adjusted by TalkBack. */
     fun setEqBandGain(index: Int, gainDb: Float) {
+        if (index !in StandardEqFrequenciesHz.indices) return
+        val transform = bandGainTransform(index, gainDb)
+        dspConfigStore.updateEqualizerSettings(transform)
         viewModelScope.launch {
-            preferencesDataSource.updateEqualizer { current ->
-                val updated = current.normalizedBandGains().toMutableList()
-                if (index in updated.indices) {
-                    updated[index] = gainDb.coerceIn(
-                        EqualizerSettings.MIN_GAIN_DB,
-                        EqualizerSettings.MAX_GAIN_DB,
-                    )
-                }
-                current.copy(
-                    enabled = true,
-                    activePresetName = "Custom",
-                    bandGainsDb = updated,
-                )
-            }
+            preferencesDataSource.updateEqualizer(transform)
         }
     }
+
+    private fun bandGainTransform(index: Int, gainDb: Float): (EqualizerSettings) -> EqualizerSettings =
+        { current ->
+            val updated = current.normalizedBandGains().toMutableList()
+            updated[index] = gainDb.coerceIn(EqualizerSettings.MIN_GAIN_DB, EqualizerSettings.MAX_GAIN_DB)
+            current.copy(
+                enabled = true,
+                activePresetName = "Custom",
+                bandGainsDb = updated,
+            )
+        }
 
     fun setEqPreamp(preampDb: Float) {
         viewModelScope.launch {
@@ -254,6 +268,8 @@ class EclipseMainViewModel @Inject constructor(
 
     fun saveEqProfileForActiveDevice() {
         val label = audioCapabilities.value.activeOutputSummary
+        // Before the output is known the label is a placeholder; a profile saved under it never recalls.
+        if (!DeviceEqProfile.isAssignableDeviceKey(DeviceEqProfile.normalizeDeviceKey(label))) return
         val currentEq = equalizerSettings.value
         viewModelScope.launch {
             preferencesDataSource.saveDeviceEqProfile(label, currentEq)
@@ -262,15 +278,7 @@ class EclipseMainViewModel @Inject constructor(
 
     fun applyDeviceEqProfile(profile: DeviceEqProfile) {
         viewModelScope.launch {
-            preferencesDataSource.updateEqualizer { current ->
-                current.copy(
-                    enabled = profile.enabled,
-                    activePresetName = profile.presetName,
-                    bandGainsDb = profile.normalizedBandGains(),
-                    preampDb = profile.preampDb,
-                    replayGainMode = profile.replayGainMode,
-                )
-            }
+            preferencesDataSource.updateEqualizer(profile::applyTo)
         }
     }
 

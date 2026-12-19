@@ -82,8 +82,9 @@ class LunariaDspPipelineTest {
         val bassOutRms = rmsOfFloats(bassOut, fromFrame = 2_400, ch = 2)
         assertTrue("Expected Bass Boost RMS ($bassOutRms) > input ($bassInRms)", bassOutRms > bassInRms * 1.1)
 
-        // 3. Disabling 32-bit Float EQ returns to unity passthrough
+        // 3. Disabling 32-bit Float EQ returns to unity passthrough once the 10 ms gain ramp ends
         store.updateEqualizerSettings { it.copy(enabled = false) }
+        settleGainRamp(pipeline)
         val flatOut = processShortsThroughPipeline(pipeline, shortArrayOf(16_384, -16_384))
         assertEquals(0.5f, flatOut[0], 1e-4f)
         assertEquals(-0.5f, flatOut[1], 1e-4f)
@@ -97,10 +98,12 @@ class LunariaDspPipelineTest {
             trackReplayGainPeak = 0.9f,
             albumReplayGainPeak = 0.9f,
         )
+        settleGainRamp(pipeline)
         val rgTrackOut = processShortsThroughPipeline(pipeline, shortArrayOf(16_384, 16_384))
         assertEquals(0.2506f, rgTrackOut[0], 0.005f)
 
         store.updateEqualizerSettings { it.copy(replayGainMode = ReplayGainMode.ALBUM) }
+        settleGainRamp(pipeline)
         val rgAlbumOut = processShortsThroughPipeline(pipeline, shortArrayOf(16_384, 16_384))
         assertEquals(0.1256f, rgAlbumOut[0], 0.005f)
 
@@ -113,6 +116,7 @@ class LunariaDspPipelineTest {
             ),
             bypassed = false,
         )
+        settleGainRamp(pipeline)
         val monoOut = processShortsThroughPipeline(pipeline, shortArrayOf(16_384, 0))
         assertEquals(0.25f, monoOut[0], 1e-4f)
         assertEquals(0.25f, monoOut[1], 1e-4f)
@@ -187,6 +191,11 @@ class LunariaDspPipelineTest {
         val out = processShortsThroughPipeline(pipeline2, shortArrayOf(16_384, 16_384))
         assertEquals(0.2506f, out[0], 0.005f)
         pipeline2.reset()
+    }
+
+    /** Gain changes ramp over 10 ms (480 frames at 48 kHz); push silence past the ramp. */
+    private fun settleGainRamp(pipeline: AudioProcessingPipeline) {
+        processShortsThroughPipeline(pipeline, ShortArray(1_024 * 2))
     }
 
     private fun processShortsThroughPipeline(

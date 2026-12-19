@@ -117,8 +117,27 @@ data class DeviceEqProfile(
         )
     }
 
+    /**
+     * Recalls this profile onto the running settings. A profile only stores the 10-band EQ, preamp,
+     * on/off state and ReplayGain mode, so everything else (AutoEQ filters, balance, mono, crossfade,
+     * ReplayGain preamp) stays as the user set it.
+     */
+    fun applyTo(current: EqualizerSettings): EqualizerSettings = current.copy(
+        enabled = enabled,
+        activePresetName = presetName,
+        bandGainsDb = normalizedBandGains(),
+        preampDb = preampDb.coerceIn(EqualizerSettings.MIN_GAIN_DB, EqualizerSettings.MAX_GAIN_DB),
+        replayGainMode = replayGainMode,
+    )
+
     companion object {
+        private const val DETECTING_ROUTE_PREFIX = "detecting audio output"
+
         fun normalizeDeviceKey(label: String): String =
             label.trim().lowercase().replace(Regex("\\s+"), " ")
+
+        /** False for an empty label or the placeholder shown before the output is known. */
+        fun isAssignableDeviceKey(key: String): Boolean =
+            key.isNotEmpty() && !key.startsWith(DETECTING_ROUTE_PREFIX)
     }
 }

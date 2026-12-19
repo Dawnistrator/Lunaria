@@ -26,6 +26,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,6 +59,7 @@ fun EclipseEqualizerScreen(
     bottomPadding: Dp,
     onSetEnabled: (Boolean) -> Unit,
     onApplyPreset: (EqualizerPreset) -> Unit,
+    onPreviewBandGain: (Int, Float) -> Unit,
     onSetBandGain: (Int, Float) -> Unit,
     onSetPreamp: (Float) -> Unit,
     onSetReplayGainMode: (ReplayGainMode) -> Unit,
@@ -103,6 +107,7 @@ fun EclipseEqualizerScreen(
             EclipseToggle(
                 checked = settings.enabled,
                 onCheckedChange = onSetEnabled,
+                contentDescription = "Equalizer",
             )
         }
 
@@ -178,16 +183,19 @@ fun EclipseEqualizerScreen(
                         selected = hasSavedProfile,
                         onClick = onSaveProfileForActiveDevice,
                         modifier = Modifier.weight(1.3f),
+                        role = Role.Button,
                     )
                     EclipsePillTab(
                         label = "Bluetooth",
                         selected = false,
                         onClick = onOpenBluetoothSettings,
+                        role = Role.Button,
                     )
                     EclipsePillTab(
                         label = "LDAC / Dev",
                         selected = false,
                         onClick = onOpenDeveloperOptions,
+                        role = Role.Button,
                     )
                 }
             }
@@ -244,6 +252,7 @@ fun EclipseEqualizerScreen(
                     label = "Reset",
                     selected = false,
                     onClick = onResetEq,
+                    role = Role.Button,
                 )
             }
         }
@@ -264,11 +273,14 @@ fun EclipseEqualizerScreen(
             ) {
                 StandardEqFrequenciesHz.forEachIndexed { index, freqHz ->
                     val label = if (freqHz >= 1_000) "${freqHz / 1_000}k" else "$freqHz"
+                    val spokenLabel = if (freqHz >= 1_000) "${freqHz / 1_000} kilohertz" else "$freqHz hertz"
                     EclipseVerticalBandFader(
                         freqLabel = label,
+                        accessibilityLabel = spokenLabel,
                         gainDb = bands[index],
                         enabled = settings.enabled,
-                        onGainChange = { gain -> onSetBandGain(index, gain) },
+                        onGainPreview = { gain -> onPreviewBandGain(index, gain) },
+                        onGainCommit = { gain -> onSetBandGain(index, gain) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -306,9 +318,13 @@ fun EclipseEqualizerScreen(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StepButton(label = "-1 dB") { onSetPreamp(settings.preampDb - 1f) }
-                        StepButton(label = "0 dB") { onSetPreamp(0f) }
-                        StepButton(label = "+1 dB") { onSetPreamp(settings.preampDb + 1f) }
+                        StepButton(label = "-1 dB", spokenLabel = "Lower preamp by 1 decibel") {
+                            onSetPreamp(settings.preampDb - 1f)
+                        }
+                        StepButton(label = "0 dB", spokenLabel = "Set preamp to 0 decibels") { onSetPreamp(0f) }
+                        StepButton(label = "+1 dB", spokenLabel = "Raise preamp by 1 decibel") {
+                            onSetPreamp(settings.preampDb + 1f)
+                        }
                     }
                 }
 
@@ -398,10 +414,12 @@ fun EclipseEqualizerScreen(
                                 }
                                 EclipseIconButton(
                                     resId = R.drawable.ic_close,
-                                    contentDescription = "Delete saved device profile",
+                                    contentDescription = "Delete saved EQ for ${profile.displayName}",
                                     tint = colors.textMuted,
                                     onClick = { onRemoveDeviceProfile(profile.deviceKey) },
-                                    size = 32.dp,
+                                    // Explicit 48 dp: inside the clickable card, Compose's automatic
+                                    // touch-target expansion would compete with the card itself.
+                                    size = 48.dp,
                                     iconSize = 16.dp,
                                 )
                             }
@@ -416,6 +434,7 @@ fun EclipseEqualizerScreen(
 @Composable
 private fun StepButton(
     label: String,
+    spokenLabel: String,
     onClick: () -> Unit,
 ) {
     val colors = Eclipse.colors
@@ -427,8 +446,10 @@ private fun StepButton(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
+                role = Role.Button,
                 onClick = onClick,
             )
+            .semantics { contentDescription = spokenLabel }
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         EclipseText(
