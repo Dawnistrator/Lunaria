@@ -57,19 +57,6 @@ jobs:
             throw "Tag $rawTag expects Standard version $tagVersion, but desktop/Cargo.toml has $standardVersion."
           }
 
-          # Standard and Eclipse must never share a version number.
-          $eclipseToml = Get-Content "..\desktop-eclipse\src-tauri\Cargo.toml" -Raw
-          if ($eclipseToml -notmatch '(?ms)^\[package\]\s*$.*?^version\s*=\s*"(?<v>[^"]+)"') {
-            throw "Could not read [package] version from desktop-eclipse/src-tauri/Cargo.toml."
-          }
-          if ($Matches.v -eq $tagVersion) {
-            throw "Standard version $tagVersion is the same as the Lunaria Eclipse version. The editions must not share a version."
-          }
-          $eclipseTag = git tag --list "eclipse-win-v$tagVersion"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ($eclipseTag) {
-            throw "A Lunaria Eclipse tag eclipse-win-v$tagVersion already exists. The editions must not share a version."
-          }
           Write-Host "Standard version $tagVersion matches $rawTag."
 
       - name: Set up MSVC & Windows SDK Environment
@@ -189,12 +176,12 @@ jobs:
         shell: pwsh
 
     steps:
-      # Release notes read the tagged commit and its parent.
+      # Release notes need the tagged commit and the earlier win-v* tags.
       - name: Check out tagged source
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Download Built Windows Assets
         uses: actions/download-artifact@v4
@@ -204,6 +191,7 @@ jobs:
           path: release-assets
 
       - name: Generate Standard SHA256SUMS & Release Notes
+        id: notes
         env:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
@@ -232,24 +220,39 @@ jobs:
 
           $sourceCommit = (git rev-parse HEAD).Trim()
           if ($LASTEXITCODE -ne 0) { throw "Could not resolve tagged source commit." }
-          $approvedBase = (git rev-parse HEAD^).Trim()
-          if ($LASTEXITCODE -ne 0) { throw "Could not resolve approved application source base." }
+
+          # Notes base: the highest earlier win-vX.Y.Z tag. Eclipse tags are never considered.
+          $standardTags = @(git tag --list "win-v*")
+          if ($LASTEXITCODE -ne 0) { throw "Could not list Standard tags." }
+          $previousTag = $standardTags |
+            Where-Object { $_ -match '^win-v(?<v>\d+\.\d+\.\d+)$' -and [version]$Matches.v -lt [version]$verNum } |
+            Sort-Object { [version]($_ -replace '^win-v', '') } -Descending |
+            Select-Object -First 1
+          if ($previousTag) {
+            $previousCommit = (git rev-list -n 1 $previousTag).Trim()
+            if ($LASTEXITCODE -ne 0) { throw "Could not resolve previous Standard tag $previousTag." }
+            $baseLines = "Previous Standard release: $previousTag ($previousCommit)" + "`n" +
+              "Changes since $previousTag`: https://github.com/$env:GITHUB_REPOSITORY/compare/$previousTag...$rawTag"
+          } else {
+            $baseLines = "Previous Standard release: none (no earlier win-v tag)."
+          }
+          "previous_tag=$previousTag" >> $env:GITHUB_OUTPUT
+
           $notes = @'
           ## Lunaria Standard v__VER__ for Windows
 
           Release source commit: __SOURCE__
-          Approved application source base: __BASE__
-
-          This release includes the approved Discord Rich Presence mascot update.
+          __BASE__
 
           - Installer: Lunaria-v__VER__-windows-x64-setup.exe
           - Portable app: Lunaria-v__VER__-windows-x64-portable.zip
           - Verify both downloads with SHA256SUMS.txt.
           - The per-user installer keeps the existing LOCALAPPDATA Programs Lunaria install and upgrade path.
           - Portable mode keeps its existing portable.flag behavior.
-          '@.Replace('__VER__', $verNum).Replace('__SOURCE__', $sourceCommit).Replace('__BASE__', $approvedBase)
+          '@.Replace('__VER__', $verNum).Replace('__SOURCE__', $sourceCommit).Replace('__BASE__', $baseLines)
           Set-Content -Path "release-notes.md" -Value $notes
           Get-ChildItem "release-assets"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -257,5 +260,6 @@ jobs:
           name: Lunaria Standard ${{ inputs.tag || github.ref_name }}
           body_path: release-notes.md
           generate_release_notes: true
+          previous_tag: ${{ steps.notes.outputs.previous_tag }}
           prerelease: ${{ contains(inputs.tag || github.ref_name, '-alpha') || contains(inputs.tag || github.ref_name, '-beta') || contains(inputs.tag || github.ref_name, '-rc') }}
           files: release-assets/*

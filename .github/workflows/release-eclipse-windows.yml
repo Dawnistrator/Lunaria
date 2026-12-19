@@ -1,8 +1,8 @@
 name: Release Eclipse Windows
 
-# Lunaria Eclipse for Windows has its own version line, separate from Lunaria Standard.
+# Lunaria Eclipse for Windows takes its version only from desktop-eclipse, never from Lunaria Standard.
 # Standard releases use win-vX.Y.Z tags (release-windows.yml, version from desktop/Cargo.toml).
-# Eclipse releases use eclipse-win-vX.Y.Z tags, version from desktop-eclipse.
+# Eclipse releases use eclipse-win-vX.Y.Z tags. The two version lines are independent.
 on:
   push:
     tags:
@@ -32,6 +32,8 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
       commit: ${{ steps.version.outputs.commit }}
+      previous_tag: ${{ steps.version.outputs.previous_tag }}
+      previous_commit: ${{ steps.version.outputs.previous_commit }}
 
     steps:
       - name: Check out tagged source
@@ -85,28 +87,28 @@ jobs:
             throw "Tag $rawTag expects Eclipse version $tagVersion, but these files differ:`n$details"
           }
 
-          # Standard and Eclipse must never share a version number.
-          $standardToml = Get-Content "desktop/Cargo.toml" -Raw
-          if ($standardToml -notmatch '(?ms)^\[workspace\.package\]\s*$.*?^version\s*=\s*"(?<v>[^"]+)"') {
-            throw "Could not read [workspace.package] version from desktop/Cargo.toml."
-          }
-          $standardVersion = $Matches.v
-          if ($standardVersion -eq $tagVersion) {
-            throw "Eclipse version $tagVersion is the same as the Lunaria Standard version in desktop/Cargo.toml. The editions must not share a version."
-          }
-          $standardTag = git tag --list "win-v$tagVersion"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ($standardTag) {
-            throw "A Lunaria Standard tag win-v$tagVersion already exists. The editions must not share a version."
-          }
-
           $commit = (git rev-parse HEAD).Trim()
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          Write-Host "Eclipse version $tagVersion matches $rawTag at $commit (Standard is $standardVersion)."
+          # Notes base: the highest earlier eclipse-win-vX.Y.Z tag. Standard tags are never considered.
+          $eclipseTags = @(git tag --list "eclipse-win-v*")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $previousTag = $eclipseTags |
+            Where-Object { $_ -match '^eclipse-win-v(?<v>\d+\.\d+\.\d+)$' -and [version]$Matches.v -lt [version]$tagVersion } |
+            Sort-Object { [version]($_ -replace '^eclipse-win-v', '') } -Descending |
+            Select-Object -First 1
+          $previousCommit = ""
+          if ($previousTag) {
+            $previousCommit = (git rev-list -n 1 $previousTag).Trim()
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+          Write-Host "Eclipse version $tagVersion matches $rawTag at $commit (previous Eclipse tag: $(if ($previousTag) { $previousTag } else { 'none' }))."
           "version=$tagVersion" >> $env:GITHUB_OUTPUT
           "tag=$rawTag" >> $env:GITHUB_OUTPUT
           "commit=$commit" >> $env:GITHUB_OUTPUT
+          "previous_tag=$previousTag" >> $env:GITHUB_OUTPUT
+          "previous_commit=$previousCommit" >> $env:GITHUB_OUTPUT
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -263,6 +265,9 @@ jobs:
         env:
           VERSION: ${{ needs.build-eclipse.outputs.version }}
           SOURCE_COMMIT: ${{ needs.build-eclipse.outputs.commit }}
+          TAG: ${{ needs.build-eclipse.outputs.tag }}
+          PREVIOUS_TAG: ${{ needs.build-eclipse.outputs.previous_tag }}
+          PREVIOUS_COMMIT: ${{ needs.build-eclipse.outputs.previous_commit }}
         run: |
           $ErrorActionPreference = "Stop"
           $verNum = $env:VERSION
@@ -283,17 +288,25 @@ jobs:
           }
           Set-Content -Path "release-assets\SHA256SUMS.txt" -Value ($hashes -join [Environment]::NewLine)
 
+          if ($env:PREVIOUS_TAG) {
+            $baseLines = "Previous Eclipse release: $env:PREVIOUS_TAG ($env:PREVIOUS_COMMIT)" + "`n" +
+              "Changes since $env:PREVIOUS_TAG`: https://github.com/$env:GITHUB_REPOSITORY/compare/$env:PREVIOUS_TAG...$env:TAG"
+          } else {
+            $baseLines = "Previous Eclipse release: none (no earlier eclipse-win-v tag)."
+          }
+
           $notes = @'
           ## Lunaria Eclipse v__VER__ for Windows x64
 
           Release source commit: __SOURCE__
+          __BASE__
 
           - Installer: Lunaria-Eclipse-v__VER__-windows-x64-setup.exe
           - Portable app: Lunaria-Eclipse-v__VER__-windows-x64-portable.zip
           - Verify downloads with SHA256SUMS.txt.
           - The per-user installer keeps the existing LOCALAPPDATA Programs Lunaria Eclipse install and upgrade path.
           - Portable mode keeps its existing portable.flag behavior.
-          '@.Replace('__VER__', $verNum).Replace('__SOURCE__', $env:SOURCE_COMMIT)
+          '@.Replace('__VER__', $verNum).Replace('__SOURCE__', $env:SOURCE_COMMIT).Replace('__BASE__', $baseLines)
           Set-Content -Path "release-notes.md" -Value $notes
           Get-ChildItem "release-assets"
 
