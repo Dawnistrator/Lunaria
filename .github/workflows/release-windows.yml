@@ -1,5 +1,8 @@
 name: Release Windows
 
+# Lunaria Standard for Windows only. Its version comes from desktop/Cargo.toml.
+# Lunaria Eclipse has its own eclipse-win-v* tags (release-eclipse-windows.yml);
+# "win-*" does not match those because tag filters are anchored at the start.
 on:
   push:
     tags:
@@ -28,10 +31,46 @@ jobs:
         shell: pwsh
 
     steps:
-      - name: Check out repository
+      - name: Check out tagged source
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
+
+      - name: Verify tag matches Standard version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $rawTag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { $env:GITHUB_REF_NAME }
+          if ($rawTag -notmatch '^win-v(?<version>\d+\.\d+\.\d+)$') {
+            throw "Expected a standard Windows tag such as win-v1.1.1; received '$rawTag'."
+          }
+          $tagVersion = $Matches.version
+
+          $standardToml = Get-Content "Cargo.toml" -Raw
+          if ($standardToml -notmatch '(?ms)^\[workspace\.package\]\s*$.*?^version\s*=\s*"(?<v>[^"]+)"') {
+            throw "Could not read [workspace.package] version from desktop/Cargo.toml."
+          }
+          $standardVersion = $Matches.v
+          if ($standardVersion -ne $tagVersion) {
+            throw "Tag $rawTag expects Standard version $tagVersion, but desktop/Cargo.toml has $standardVersion."
+          }
+
+          # Standard and Eclipse must never share a version number.
+          $eclipseToml = Get-Content "..\desktop-eclipse\src-tauri\Cargo.toml" -Raw
+          if ($eclipseToml -notmatch '(?ms)^\[package\]\s*$.*?^version\s*=\s*"(?<v>[^"]+)"') {
+            throw "Could not read [package] version from desktop-eclipse/src-tauri/Cargo.toml."
+          }
+          if ($Matches.v -eq $tagVersion) {
+            throw "Standard version $tagVersion is the same as the Lunaria Eclipse version. The editions must not share a version."
+          }
+          $eclipseTag = git tag --list "eclipse-win-v$tagVersion"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($eclipseTag) {
+            throw "A Lunaria Eclipse tag eclipse-win-v$tagVersion already exists. The editions must not share a version."
+          }
+          Write-Host "Standard version $tagVersion matches $rawTag."
 
       - name: Set up MSVC & Windows SDK Environment
         uses: ilammy/msvc-dev-cmd@v1
@@ -95,8 +134,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $rawTag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { $env:GITHUB_REF_NAME }
-          $verNum = $rawTag -replace '^win-v?|^v', ''
-          if (-not $verNum) { $verNum = "1.1.0" }
+          $verNum = $rawTag -replace '^win-v', ''
 
           New-Item -ItemType Directory -Force -Path "release-assets" | Out-Null
           New-Item -ItemType Directory -Force -Path "portable-stage" | Out-Null
@@ -151,6 +189,13 @@ jobs:
         shell: pwsh
 
     steps:
+      # Release notes read the tagged commit and its parent.
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 2
+
       - name: Download Built Windows Assets
         uses: actions/download-artifact@v4
         with:

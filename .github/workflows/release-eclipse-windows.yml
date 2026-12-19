@@ -1,0 +1,307 @@
+name: Release Eclipse Windows
+
+# Lunaria Eclipse for Windows has its own version line, separate from Lunaria Standard.
+# Standard releases use win-vX.Y.Z tags (release-windows.yml, version from desktop/Cargo.toml).
+# Eclipse releases use eclipse-win-vX.Y.Z tags, version from desktop-eclipse.
+on:
+  push:
+    tags:
+      - "eclipse-win-v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing Eclipse Windows release tag (e.g. eclipse-win-v1.3.2)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-eclipse-windows-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-eclipse:
+    name: Build Lunaria Eclipse (Windows x64)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.version.outputs.commit }}
+
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Verify tag matches Eclipse version
+        id: version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $rawTag = if ($env:INPUT_TAG) { $env:INPUT_TAG } else { $env:GITHUB_REF_NAME }
+          if ($rawTag -notmatch '^eclipse-win-v(?<version>\d+\.\d+\.\d+)$') {
+            throw "Expected an Eclipse Windows tag such as eclipse-win-v1.3.2; received '$rawTag'."
+          }
+          $tagVersion = $Matches.version
+
+          $packageJson = Get-Content "desktop-eclipse/package.json" -Raw | ConvertFrom-Json
+          $packageLock = Get-Content "desktop-eclipse/package-lock.json" -Raw | ConvertFrom-Json -AsHashtable
+          $tauriConf = Get-Content "desktop-eclipse/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
+
+          $cargoToml = Get-Content "desktop-eclipse/src-tauri/Cargo.toml" -Raw
+          if ($cargoToml -notmatch '(?ms)^\[package\]\s*$.*?^version\s*=\s*"(?<v>[^"]+)"') {
+            throw "Could not read [package] version from desktop-eclipse/src-tauri/Cargo.toml."
+          }
+          $cargoVersion = $Matches.v
+
+          $cargoLock = Get-Content "desktop-eclipse/src-tauri/Cargo.lock" -Raw
+          if ($cargoLock -notmatch '(?m)^name = "lunaria-eclipse"\r?\nversion = "(?<v>[^"]+)"') {
+            throw "Could not find lunaria-eclipse in desktop-eclipse/src-tauri/Cargo.lock."
+          }
+          $cargoLockVersion = $Matches.v
+
+          $sources = [ordered]@{
+            "desktop-eclipse/package.json"                 = $packageJson.version
+            "desktop-eclipse/package-lock.json"            = $packageLock["version"]
+            "desktop-eclipse/package-lock.json (root pkg)" = $packageLock["packages"][""]["version"]
+            "desktop-eclipse/src-tauri/Cargo.toml"         = $cargoVersion
+            "desktop-eclipse/src-tauri/Cargo.lock"         = $cargoLockVersion
+            "desktop-eclipse/src-tauri/tauri.conf.json"    = $tauriConf.version
+          }
+          $mismatches = @($sources.GetEnumerator() | Where-Object { $_.Value -ne $tagVersion })
+          foreach ($entry in $sources.GetEnumerator()) {
+            Write-Host ("{0,-46} {1}" -f $entry.Key, $entry.Value)
+          }
+          if ($mismatches.Count -gt 0) {
+            $details = ($mismatches | ForEach-Object { "$($_.Key) = '$($_.Value)'" }) -join "`n"
+            throw "Tag $rawTag expects Eclipse version $tagVersion, but these files differ:`n$details"
+          }
+
+          # Standard and Eclipse must never share a version number.
+          $standardToml = Get-Content "desktop/Cargo.toml" -Raw
+          if ($standardToml -notmatch '(?ms)^\[workspace\.package\]\s*$.*?^version\s*=\s*"(?<v>[^"]+)"') {
+            throw "Could not read [workspace.package] version from desktop/Cargo.toml."
+          }
+          $standardVersion = $Matches.v
+          if ($standardVersion -eq $tagVersion) {
+            throw "Eclipse version $tagVersion is the same as the Lunaria Standard version in desktop/Cargo.toml. The editions must not share a version."
+          }
+          $standardTag = git tag --list "win-v$tagVersion"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($standardTag) {
+            throw "A Lunaria Standard tag win-v$tagVersion already exists. The editions must not share a version."
+          }
+
+          $commit = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Write-Host "Eclipse version $tagVersion matches $rawTag at $commit (Standard is $standardVersion)."
+          "version=$tagVersion" >> $env:GITHUB_OUTPUT
+          "tag=$rawTag" >> $env:GITHUB_OUTPUT
+          "commit=$commit" >> $env:GITHUB_OUTPUT
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop-eclipse/package-lock.json
+
+      - name: Set up MSVC & Windows SDK Environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install Rust 1.99 MSVC toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99"
+          targets: x86_64-pc-windows-msvc
+          components: clippy, rustfmt
+
+      - name: Cache Eclipse Cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~\.cargo\registry
+            ~\.cargo\git
+            desktop-eclipse\src-tauri\target
+          key: ${{ runner.os }}-eclipse-cargo-${{ hashFiles('desktop-eclipse\src-tauri\Cargo.lock', 'desktop-eclipse\src-tauri\Cargo.toml', 'desktop\crates\**\Cargo.toml') }}
+
+      # Tauri embeds ../dist at compile time, so the frontend must exist before Clippy, tests and the release build.
+      - name: Build Frontend Assets (React 19 + Tailwind CSS v4)
+        working-directory: desktop-eclipse
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Covers bundled crates only. The opt-in Discord cover lookup calls WinHTTP from Windows.
+      - name: HTTP Crate Audit
+        working-directory: desktop-eclipse/src-tauri
+        run: |
+          $ErrorActionPreference = "Stop"
+          $http = cargo tree --locked --edges normal | Select-String -Pattern "reqwest|hyper|curl|ureq|surf|isahc|rustls|native-tls|openssl|h2|quinn|tungstenite"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($http.Count -gt 0) {
+            Write-Error "HTTP/TLS crate(s) detected in Lunaria Eclipse dependency tree:`n$($http -join "`n")"
+            exit 1
+          }
+          $tokioNet = cargo tree --locked -i tokio -e features | Select-String -Pattern 'tokio feature "net"'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($tokioNet.Count -gt 0) {
+            Write-Error "tokio network feature detected in Lunaria Eclipse dependency tree:`n$($tokioNet -join "`n")"
+            exit 1
+          }
+          Write-Host "HTTP crate audit passed (0 HTTP/TLS crates, 0 tokio net features)."
+
+      - name: Formatting & Strict Clippy Gate
+        working-directory: desktop-eclipse/src-tauri
+        env:
+          CARGO_BUILD_WARNINGS: deny
+        run: |
+          cargo fmt --all --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo clippy --locked --all-targets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Eclipse Unit Test Suite
+        working-directory: desktop-eclipse/src-tauri
+        run: |
+          cargo test --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Release Binary (x86_64-pc-windows-msvc)
+        working-directory: desktop-eclipse/src-tauri
+        run: |
+          cargo build --locked --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Stage Eclipse Portable ZIP & NSIS Installer
+        working-directory: desktop-eclipse
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $verNum = $env:VERSION
+          if (-not $verNum) { throw "Eclipse version was not resolved." }
+
+          New-Item -ItemType Directory -Force -Path "release-assets" | Out-Null
+          New-Item -ItemType Directory -Force -Path "portable-stage" | Out-Null
+
+          # MSVC builds link the WebView2 loader statically; the DLL ships alongside the exe
+          # to keep the same layout as earlier Eclipse releases.
+          $webview2Dll = (Resolve-Path "src-tauri\vendor\WebView2Loader.dll").Path
+          $exeAbs = (Resolve-Path "src-tauri\target\release\lunaria-eclipse.exe").Path
+
+          Copy-Item $exeAbs "portable-stage\lunaria-eclipse.exe" -Force
+          Copy-Item $webview2Dll "portable-stage\WebView2Loader.dll" -Force
+          Copy-Item "..\LICENSE" "portable-stage\LICENSE" -Force
+          Set-Content -Path "portable-stage\portable.flag" -Value "portable" -NoNewline
+
+          $zipOut = "release-assets\Lunaria-Eclipse-v$verNum-windows-x64-portable.zip"
+          Compress-Archive -Path "portable-stage\*" -DestinationPath $zipOut -Force
+
+          $setupOut = (Resolve-Path "release-assets").Path + "\Lunaria-Eclipse-v$verNum-windows-x64-setup.exe"
+
+          $makensisPath = $null
+          $makensisCmd = Get-Command makensis -ErrorAction SilentlyContinue
+          if ($makensisCmd) {
+            $makensisPath = $makensisCmd.Source
+          } elseif (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe") {
+            $makensisPath = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          } elseif (Test-Path "$env:ProgramFiles\NSIS\makensis.exe") {
+            $makensisPath = "$env:ProgramFiles\NSIS\makensis.exe"
+          } else {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe") {
+              $makensisPath = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+            } elseif (Test-Path "$env:ProgramFiles\NSIS\makensis.exe") {
+              $makensisPath = "$env:ProgramFiles\NSIS\makensis.exe"
+            } else {
+              $makensisPath = (Get-Command makensis -ErrorAction Stop).Source
+            }
+          }
+          Write-Host "Using makensis: $makensisPath"
+          & $makensisPath "/DVERSION=$verNum" "/DOUT_FILE=$setupOut" "/DEXE_SOURCE=$exeAbs" "/DWEBVIEW2_DLL=$webview2Dll" "packaging\windows\lunaria-eclipse-installer.nsi"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem "release-assets"
+
+      - name: Upload Lunaria Eclipse Assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-eclipse-assets
+          path: desktop-eclipse/release-assets/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish Lunaria Eclipse Windows Release
+    needs: [build-eclipse]
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Download Built Eclipse Assets
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-eclipse-assets
+          path: release-assets
+
+      - name: Generate Eclipse SHA256SUMS & Release Notes
+        env:
+          VERSION: ${{ needs.build-eclipse.outputs.version }}
+          SOURCE_COMMIT: ${{ needs.build-eclipse.outputs.commit }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $verNum = $env:VERSION
+          if ($verNum -notmatch '^\d+\.\d+\.\d+$') { throw "Unexpected Eclipse version '$verNum'." }
+
+          $assets = @(Get-ChildItem "release-assets" -File | Sort-Object Name)
+          $expectedNames = @(
+            "Lunaria-Eclipse-v$verNum-windows-x64-portable.zip",
+            "Lunaria-Eclipse-v$verNum-windows-x64-setup.exe"
+          )
+          if ($assets.Count -ne 2 -or (Compare-Object $expectedNames $assets.Name)) {
+            throw "Expected only the Eclipse installer and portable ZIP for v$verNum; found: $($assets.Name -join ', ')"
+          }
+
+          $hashes = $assets | ForEach-Object {
+            $h = (Get-FileHash -Algorithm SHA256 -Path $_.FullName).Hash.ToLowerInvariant()
+            "$h  $($_.Name)"
+          }
+          Set-Content -Path "release-assets\SHA256SUMS.txt" -Value ($hashes -join [Environment]::NewLine)
+
+          $notes = @'
+          ## Lunaria Eclipse v__VER__ for Windows x64
+
+          Release source commit: __SOURCE__
+
+          - Installer: Lunaria-Eclipse-v__VER__-windows-x64-setup.exe
+          - Portable app: Lunaria-Eclipse-v__VER__-windows-x64-portable.zip
+          - Verify downloads with SHA256SUMS.txt.
+          - The per-user installer keeps the existing LOCALAPPDATA Programs Lunaria Eclipse install and upgrade path.
+          - Portable mode keeps its existing portable.flag behavior.
+          '@.Replace('__VER__', $verNum).Replace('__SOURCE__', $env:SOURCE_COMMIT)
+          Set-Content -Path "release-notes.md" -Value $notes
+          Get-ChildItem "release-assets"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build-eclipse.outputs.tag }}
+          name: Lunaria Eclipse ${{ needs.build-eclipse.outputs.version }} for Windows
+          body_path: release-notes.md
+          files: release-assets/*
+          fail_on_unmatched_files: true
