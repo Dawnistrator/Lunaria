@@ -14,7 +14,8 @@ mod single_instance;
 mod taskbar_and_drop;
 
 pub use discord_rpc::{
-    DEFAULT_DISCORD_CLIENT_ID, DiscordActivitySnapshot, DiscordRpcHost, DiscordRpcStatus,
+    DEFAULT_DISCORD_CLIENT_ID, DiscordActivitySnapshot, DiscordRpcDefaults, DiscordRpcHost,
+    DiscordRpcStatus, ECLIPSE_DISCORD_RPC_DEFAULTS, STANDARD_DISCORD_RPC_DEFAULTS,
     validate_discord_client_id, validate_discord_image_url,
 };
 pub use error::WinError;
@@ -235,7 +236,7 @@ mod tests {
         assert_eq!(payload["args"]["activity"]["state"], "Miles Davis");
         assert_eq!(
             payload["args"]["activity"]["assets"]["large_image"],
-            "lunaria_logo"
+            STANDARD_DISCORD_RPC_DEFAULTS.large_image_asset_key
         );
         assert_eq!(
             payload["args"]["activity"]["assets"]["large_text"],
@@ -256,20 +257,22 @@ mod tests {
         );
         assert!(payload["args"]["activity"].get("buttons").is_none());
 
-        let eclipse_gif_url = "https://raw.githubusercontent.com/Dawnistrator/lunaria-eclipse-assets/main/lunaria_eclipse_rim_transparent.gif";
-        let eclipse_snap = DiscordActivitySnapshot {
-            large_image_url: eclipse_gif_url.to_owned(),
-            ..playing_snap.clone()
-        };
-        let eclipse_payload =
-            discord_rpc::build_set_activity_payload(42, "n1-gif", &eclipse_snap, 1_700_000_030);
-        assert_eq!(
-            eclipse_payload["args"]["activity"]["assets"]["large_image"],
-            eclipse_gif_url
+        let eclipse_payload = discord_rpc::build_set_activity_payload_for_app(
+            42,
+            "n1-eclipse",
+            &playing_snap,
+            1_700_000_030,
+            ECLIPSE_DISCORD_RPC_DEFAULTS,
+            ECLIPSE_DISCORD_RPC_DEFAULTS.client_id,
         );
         assert_eq!(
-            eclipse_payload["args"]["activity"]["assets"]["small_image"],
-            "play"
+            eclipse_payload["args"]["activity"]["assets"]["large_image"],
+            ECLIPSE_DISCORD_RPC_DEFAULTS.large_image_asset_key
+        );
+        assert!(
+            eclipse_payload
+                .pointer("/args/activity/assets/small_image")
+                .is_none()
         );
 
         let paused_snap = DiscordActivitySnapshot {
